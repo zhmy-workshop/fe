@@ -4,6 +4,7 @@ title: Framed 3D Printed & CNC Map Studio (MVP)
 status: in-progress
 source_signals:
   - SIG-001
+  - SIG-002
 owner: "@zhy1co"
 date: 2026-12-16
 ---
@@ -45,6 +46,16 @@ Enable any buyer on **žmi_radionica** to select an area on a real map, preview 
 - [ ] `TASK-013`: Add optional STL chamfered edge / alignment lip for tighter wood frame rabbet seating
 - [ ] `TASK-014`: Server-side order submission (email / Viber / webhook + saved STL job spec)
 
+### STORY-007: Reliable Real City Data When Overpass Is Down
+**As a** buyer, **I want** real OSM buildings/roads in city mode even when Overpass mirrors fail, **so that** my framed city preview and exports match the real place.
+
+- [x] `TASK-021`: Add `overpass.private.coffee` mirror, `Accept: application/json`, lighter `out tags geom`, smaller Overpass bbox clamp (`0.025 × 0.035°`), and an OSM API 0.6 `/map` JSON fallback (clamped `0.012 × 0.016°`, 25 s timeout) before the procedural fallback.
+
+**Acceptance Criteria**
+- [x] City mode shows real OSM data when all Overpass mirrors fail
+- [x] Procedural fallback only appears when OSM API also fails
+- [x] `npm run build` (`tsc --noEmit && vite build`) passes cleanly
+
 ## Linked Governance & Outcomes
-- Govern: [`GOV-001`](../03-govern/GOV-001-map-studio-mvp.md)
-- Evolve: [`EVO-001`](../04-evolve/EVO-001-map-studio-v1.md)
+- Govern: [`GOV-001`](../03-govern/GOV-001-map-studio-mvp.md) · [`GOV-002`](../03-govern/GOV-002-osm-city-fallback.md)
+- Evolve: [`EVO-001`](../04-evolve/EVO-001-map-studio-v1.md) · [`EVO-002`](../04-evolve/EVO-002-city-data-reliability.md)
