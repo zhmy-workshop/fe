@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 4-Stage Spec Kit Guide
+    url: https://github.com/zhy1co/zhmy_workshop/blob/main/specs/README.md
+    about: How we collaborate using Signal → Explore → Govern → Evolve

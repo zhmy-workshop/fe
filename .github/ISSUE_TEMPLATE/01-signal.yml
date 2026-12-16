@@ -1,0 +1,41 @@
+name: "1. Signal (Idea / Problem / Workshop Feedback)"
+description: Report a new idea, buyer request, bug, or 3D print / CNC workshop issue
+title: "[SIG] "
+labels: ["stage:signal"]
+body:
+  - type: dropdown
+    id: signal_type
+    attributes:
+      label: Signal Type
+      options:
+        - Idea / Feature
+        - Problem / Bug
+        - Customer Request
+        - Workshop Feedback (3D Print / CNC / Wood)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Product / Area
+      options:
+        - 3D Framed Maps
+        - Wooden & 3D Toys
+        - Custom 3D Prints
+        - Custom Kids Furniture
+        - Storefront & Checkout
+        - Fabrication (STL / CNC / SVG)
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: What did you observe?
+      description: Describe the problem, buyer need, or idea clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: value
+    attributes:
+      label: Why does it matter?
+      description: Expected impact on buyers, print/CNC quality, or workshop speed.

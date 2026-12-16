@@ -20,6 +20,15 @@ Web storefront and interactive **3D Printed & CNC Wooden-Framed Map Studio** for
   - **Workshop Job Sheet `.JSON`**: Frame cut list, rabbet dimensions, geo-bounds, engraving copy, and fabrication metadata.
 - **Bilingual Storefront (`SR` / `EN`) & Dual Currency (`RSD` / `EUR`)** + Order Summary Drawer.
 
+## Team Workflow — 4-Stage Spec Kit
+
+We use a lightweight 4-stage Spec Kit in [`specs/`](./specs/README.md) so developers, designers, and 3D print/CNC operators can share work clearly:
+
+1. **Signal** ([`specs/01-signal/`](./specs/01-signal/)) — Report ideas, buyer needs, and workshop problems (`SIG-NNN`).
+2. **Explore** ([`specs/02-explore/`](./specs/02-explore/)) — Convert signals into assignable Epics, Stories, and Tasks (`EPIC-NNN` / `STORY-NNN` / `TASK-NNN`).
+3. **Govern** ([`specs/03-govern/`](./specs/03-govern/)) — Implement work items via branches/PRs and record decisions & verification (`GOV-NNN`).
+4. **Evolve** ([`specs/04-evolve/`](./specs/04-evolve/)) — Track real-world outcomes (physical 3D prints, CNC tests, frame fitment, buyer feedback) and spawn next signals (`EVO-NNN`).
+
 ## Getting Started
 
 ```bash

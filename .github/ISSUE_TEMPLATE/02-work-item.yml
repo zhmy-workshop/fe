@@ -1,0 +1,39 @@
+name: "2. Explore (Epic / Story / Task)"
+description: Convert a Signal into an actionable work item for collaborators
+title: "[STORY/TASK] "
+labels: ["stage:explore"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Work Item Type
+      options:
+        - Epic
+        - Story
+        - Task
+    validations:
+      required: true
+  - type: input
+    id: signal_ref
+    attributes:
+      label: Source Signal / Parent Epic
+      placeholder: "e.g. SIG-001 / EPIC-001"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope & Deliverable
+      description: What should be built, designed, or tested?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Checklist of verifiable conditions for Done.
+      placeholder: |
+        - [ ] Condition 1
+        - [ ] Condition 2
+    validations:
+      required: true
