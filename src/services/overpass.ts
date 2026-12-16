@@ -10,11 +10,15 @@ import {
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
 ];
 
 interface OverpassElement {
   type: 'way' | 'node' | 'relation';
   id: number;
+  lat?: number;
+  lon?: number;
+  nodes?: number[];
   tags?: Record<string, string>;
   geometry?: Array<{ lat: number; lon: number }>;
 }
@@ -190,10 +194,113 @@ function generateProceduralCity(bounds: GeoBounds): CityData {
   };
 }
 
+async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
+  // OSM /api/0.6/map has a 50,000-node limit, so clamp to a focused urban window
+  const maxSpanLat = 0.012;
+  const maxSpanLng = 0.016;
+  const cLat = (bounds.north + bounds.south) / 2;
+  const cLng = (bounds.east + bounds.west) / 2;
+  const qBounds: GeoBounds = {
+    south: Math.max(bounds.south, cLat - maxSpanLat / 2),
+    north: Math.min(bounds.north, cLat + maxSpanLat / 2),
+    west: Math.max(bounds.west, cLng - maxSpanLng / 2),
+    east: Math.min(bounds.east, cLng + maxSpanLng / 2),
+  };
+
+  const bbox = `${qBounds.west.toFixed(6)},${qBounds.south.toFixed(6)},${qBounds.east.toFixed(6)},${qBounds.north.toFixed(6)}`;
+  const url = `https://api.openstreetmap.org/api/0.6/map?bbox=${bbox}`;
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    window.clearTimeout(timeout);
+    if (!response.ok) return null;
+
+    const json = (await response.json()) as { elements?: OverpassElement[] };
+    const elements = json.elements ?? [];
+    if (elements.length === 0) return null;
+
+    const nodeMap = new Map<number, { lat: number; lon: number }>();
+    for (const el of elements) {
+      if (el.type === 'node' && el.lat !== undefined && el.lon !== undefined) {
+        nodeMap.set(el.id, { lat: el.lat, lon: el.lon });
+      }
+    }
+
+    const buildings: CityBuilding[] = [];
+    const roads: CityRoad[] = [];
+    const water: CityPolygon[] = [];
+    const parks: CityPolygon[] = [];
+
+    for (const el of elements) {
+      if (el.type !== 'way' || !el.nodes || el.nodes.length < 2 || !el.tags) {
+        continue;
+      }
+      const rawPts: NormalizedPoint[] = [];
+      for (const nid of el.nodes) {
+        const pt = nodeMap.get(nid);
+        if (pt) rawPts.push(project(pt.lat, pt.lon, bounds));
+      }
+      if (rawPts.length < 2 || !isInsideOrOverlaps(rawPts)) continue;
+
+      const tags = el.tags;
+      if (tags.building && rawPts.length >= 3 && buildings.length < 2200) {
+        buildings.push({
+          id: `b-${el.id}`,
+          polygon: rawPts.map(clampPoint),
+          heightMeters: parseBuildingHeight(tags),
+        });
+      } else if (tags.highway && roads.length < 1800) {
+        roads.push({
+          id: `r-${el.id}`,
+          points: rawPts.map(clampPoint),
+          tier: classifyRoad(tags.highway),
+        });
+      } else if (
+        (tags.natural === 'water' || tags.waterway === 'riverbank') &&
+        rawPts.length >= 3 &&
+        water.length < 200
+      ) {
+        water.push({
+          id: `w-${el.id}`,
+          polygon: rawPts.map(clampPoint),
+        });
+      } else if (
+        (tags.leisure === 'park' || tags.landuse) &&
+        rawPts.length >= 3 &&
+        parks.length < 250
+      ) {
+        parks.push({
+          id: `p-${el.id}`,
+          polygon: rawPts.map(clampPoint),
+        });
+      }
+    }
+
+    if (buildings.length > 0 || roads.length > 0) {
+      return {
+        bounds,
+        buildings,
+        roads,
+        water,
+        parks,
+        source: 'osm-overpass',
+      };
+    }
+  } catch {
+    window.clearTimeout(timeout);
+  }
+  return null;
+}
+
 export async function fetchCityData(bounds: GeoBounds): Promise<CityData> {
   // Clamp huge bounding boxes around center so Overpass stays snappy
-  const maxSpanLat = 0.045;
-  const maxSpanLng = 0.065;
+  const maxSpanLat = 0.025;
+  const maxSpanLng = 0.035;
   const cLat = (bounds.north + bounds.south) / 2;
   const cLng = (bounds.east + bounds.west) / 2;
   const qBounds: GeoBounds = {
@@ -214,7 +321,7 @@ export async function fetchCityData(bounds: GeoBounds): Promise<CityData> {
   way["leisure"="park"](${bbox});
   way["landuse"~"^(grass|forest|meadow|recreation_ground)$"](${bbox});
 );
-out body geom;
+out tags geom;
 `;
 
   for (const endpoint of OVERPASS_ENDPOINTS) {
@@ -226,6 +333,7 @@ out body geom;
         body: `data=${encodeURIComponent(query)}`,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+          Accept: 'application/json',
         },
         signal: controller.signal,
       });
@@ -297,6 +405,9 @@ out body geom;
       window.clearTimeout(timeout);
     }
   }
+
+  const osmFallback = await fetchFromOsmMapApi(bounds);
+  if (osmFallback) return osmFallback;
 
   return generateProceduralCity(bounds);
 }
