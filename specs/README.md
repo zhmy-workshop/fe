@@ -26,9 +26,22 @@ flowchart LR
 2. **Ready to scope work for the team?**
    - Create an Epic or Story in [`02-explore/`](./02-explore/) linking back to `SIG-NNN`, with checkboxes for `TASK-NNN` items.
 3. **Picking up a task to build?**
-   - Create a branch `feat/TASK-NNN-short-name` (or `fix/...`), create or update a [`03-govern/GOV-NNN-*.md`](./03-govern/) implementation note, and open a Pull Request using the PR template.
-4. **Shipped & tested in the real world?**
+   - Branch from `dev` as `feature/TASK-NNN-short-name`, create or update a [`03-govern/GOV-NNN-*.md`](./03-govern/) implementation note, and open a Pull Request into **`dev`**.
+4. **Releasing to production (`main`)?**
+   - Cut a `release/vX.Y.Z` branch from `dev`, verify the build & workshop tests, and open a Pull Request from `release/vX.Y.Z` → **`main`** (direct merges to `main` from `feature/*` or `dev` are blocked by CI).
+5. **Shipped & tested in the real world?**
    - Record real-world results in [`04-evolve/EVO-NNN-*.md`](./04-evolve/) (e.g. actual PLA print time, CNC finish quality, buyer reactions). Any friction becomes a new `SIG-NNN`.
+
+## Branching & Protection Model
+
+```
+feature/TASK-NNN-*  ──(PR + CI)──▶  dev (protected)  ──▶  release/vX.Y.Z  ──(PR + CI)──▶  main (protected)
+```
+
+- **`main`**: Production-ready branch. Protected — only accepts Pull Requests from `release/*` (or `hotfix/*`) with passing CI (`Build & Typecheck` + `Branch Flow Guard`).
+- **`dev`**: Active integration branch. Protected — accepts Pull Requests from `feature/*` with passing CI.
+- **`feature/*`**: Short-lived branches created from `dev` for each `STORY` / `TASK`.
+- **`release/*`**: Stabilization branches cut from `dev` when preparing a release to `main`.
 
 ## Status Labels
 
