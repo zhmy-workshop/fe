@@ -126,11 +126,18 @@ export interface CityPolygon {
   polygon: NormalizedPoint[];
 }
 
+export interface CityWaterway {
+  id: string;
+  points: NormalizedPoint[];
+  tier: 'river' | 'canal' | 'stream';
+}
+
 export interface CityData {
   bounds: GeoBounds;
   buildings: CityBuilding[];
   roads: CityRoad[];
   water: CityPolygon[];
+  waterLines?: CityWaterway[];
   parks: CityPolygon[];
   source: 'osm-overpass' | 'procedural-fallback';
 }
