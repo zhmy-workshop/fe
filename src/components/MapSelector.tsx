@@ -18,6 +18,22 @@ import {
   searchPlace,
 } from '../services/geocoder';
 
+const MAX_CITY_SPAN_KM = 4.0;
+const TERRAIN_MIN_ZOOM = 2;
+
+function computeCityMinZoom(map: L.Map, box: HTMLDivElement): number {
+  const bRect = box.getBoundingClientRect();
+  const maxSidePx = Math.max(bRect.width, bRect.height);
+  if (maxSidePx <= 0) return 14;
+  const latRad = (map.getCenter().lat * Math.PI) / 180;
+  const cosLat = Math.max(0.15, Math.cos(latRad));
+  const needed = (maxSidePx * 156.54303392 * cosLat) / MAX_CITY_SPAN_KM;
+  return Math.min(
+    18,
+    Math.max(TERRAIN_MIN_ZOOM, Math.ceil(Math.log2(Math.max(1, needed))))
+  );
+}
+
 interface MapSelectorProps {
   lang: Language;
   t: Dictionary;
@@ -44,6 +60,8 @@ export function MapSelector({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
+  const modeRef = useRef<MapMode>(mode);
+  modeRef.current = mode;
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -53,11 +71,31 @@ export function MapSelector({
 
   const aspectRatio = frame.innerWidthMm / frame.innerHeightMm;
 
+  const syncCityZoomLimit = useCallback((animate = false) => {
+    const map = mapRef.current;
+    const box = frameBoxRef.current;
+    if (!map || !box) return;
+
+    if (modeRef.current === 'city') {
+      const nextMinZoom = computeCityMinZoom(map, box);
+      if (map.getMinZoom() !== nextMinZoom) {
+        map.setMinZoom(nextMinZoom);
+      }
+      if (map.getZoom() < nextMinZoom) {
+        map.setZoom(nextMinZoom, { animate });
+      }
+    } else if (map.getMinZoom() !== TERRAIN_MIN_ZOOM) {
+      map.setMinZoom(TERRAIN_MIN_ZOOM);
+    }
+  }, []);
+
   const computeSelectionBounds = useCallback(() => {
     const map = mapRef.current;
     const container = mapContainerRef.current;
     const box = frameBoxRef.current;
     if (!map || !container || !box) return;
+
+    syncCityZoomLimit(false);
 
     const cRect = container.getBoundingClientRect();
     const bRect = box.getBoundingClientRect();
@@ -78,7 +116,7 @@ export function MapSelector({
     };
     setCurrentBounds(bounds);
     onBoundsChange(bounds);
-  }, [onBoundsChange]);
+  }, [onBoundsChange, syncCityZoomLimit]);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -112,11 +150,14 @@ export function MapSelector({
     };
   }, [computeSelectionBounds]);
 
-  // Recompute selection bounds whenever frame aspect ratio changes
+  // Recompute selection bounds and enforce city zoom limit whenever mode or frame aspect ratio changes
   useEffect(() => {
-    const id = window.setTimeout(computeSelectionBounds, 60);
+    const id = window.setTimeout(() => {
+      syncCityZoomLimit(true);
+      computeSelectionBounds();
+    }, 60);
     return () => window.clearTimeout(id);
-  }, [aspectRatio, computeSelectionBounds]);
+  }, [mode, aspectRatio, syncCityZoomLimit, computeSelectionBounds]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,7 +179,14 @@ export function MapSelector({
   const pickResult = (res: GeocodeResult) => {
     const map = mapRef.current;
     if (map) {
-      map.setView([res.lat, res.lng], mode === 'city' ? 15 : 12, {
+      const box = frameBoxRef.current;
+      const targetZoom =
+        mode === 'city'
+          ? box
+            ? Math.max(15, computeCityMinZoom(map, box))
+            : 15
+          : 12;
+      map.setView([res.lat, res.lng], targetZoom, {
         animate: true,
       });
     }
@@ -160,7 +208,8 @@ export function MapSelector({
   };
 
   const dims = currentBounds ? computeBoundsDimensionsKm(currentBounds) : null;
-  const cityTooWide = mode === 'city' && dims && dims.widthKm > 4.2;
+  const cityTooWide =
+    mode === 'city' && dims && Math.max(dims.widthKm, dims.heightKm) > 4.2;
 
   // Compute responsive viewfinder dimensions inside map box
   const boxStyle: React.CSSProperties =

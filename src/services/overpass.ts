@@ -194,6 +194,20 @@ function generateProceduralCity(bounds: GeoBounds): CityData {
   };
 }
 
+function clampBoundsToMaxKm(bounds: GeoBounds, maxSpanKm: number): GeoBounds {
+  const cLat = (bounds.north + bounds.south) / 2;
+  const cLng = (bounds.east + bounds.west) / 2;
+  const cosLat = Math.max(0.15, Math.cos((cLat * Math.PI) / 180));
+  const maxSpanLat = maxSpanKm / 111.32;
+  const maxSpanLng = maxSpanKm / (111.32 * cosLat);
+  return {
+    south: Math.max(bounds.south, cLat - maxSpanLat / 2),
+    north: Math.min(bounds.north, cLat + maxSpanLat / 2),
+    west: Math.max(bounds.west, cLng - maxSpanLng / 2),
+    east: Math.min(bounds.east, cLng + maxSpanLng / 2),
+  };
+}
+
 async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
   // OSM /api/0.6/map has a 50,000-node limit, so clamp to a focused urban window
   const maxSpanLat = 0.012;
@@ -243,7 +257,7 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
       const rawPts: NormalizedPoint[] = [];
       for (const nid of el.nodes) {
         const pt = nodeMap.get(nid);
-        if (pt) rawPts.push(project(pt.lat, pt.lon, bounds));
+        if (pt) rawPts.push(project(pt.lat, pt.lon, qBounds));
       }
       if (rawPts.length < 2 || !isInsideOrOverlaps(rawPts)) continue;
 
@@ -283,7 +297,7 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
 
     if (buildings.length > 0 || roads.length > 0) {
       return {
-        bounds,
+        bounds: qBounds,
         buildings,
         roads,
         water,
@@ -298,17 +312,8 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
 }
 
 export async function fetchCityData(bounds: GeoBounds): Promise<CityData> {
-  // Clamp huge bounding boxes around center so Overpass stays snappy
-  const maxSpanLat = 0.025;
-  const maxSpanLng = 0.035;
-  const cLat = (bounds.north + bounds.south) / 2;
-  const cLng = (bounds.east + bounds.west) / 2;
-  const qBounds: GeoBounds = {
-    south: Math.max(bounds.south, cLat - maxSpanLat / 2),
-    north: Math.min(bounds.north, cLat + maxSpanLat / 2),
-    west: Math.max(bounds.west, cLng - maxSpanLng / 2),
-    east: Math.min(bounds.east, cLng + maxSpanLng / 2),
-  };
+  // Clamp huge bounding boxes around center using a latitude-aware km window (covers <= 4.0 km viewfinders edge-to-edge)
+  const qBounds = clampBoundsToMaxKm(bounds, 4.5);
 
   const bbox = `${qBounds.south.toFixed(6)},${qBounds.west.toFixed(6)},${qBounds.north.toFixed(6)},${qBounds.east.toFixed(6)}`;
   const query = `
@@ -353,7 +358,7 @@ out tags geom;
         if (el.type !== 'way' || !el.geometry || el.geometry.length < 2 || !el.tags) {
           continue;
         }
-        const rawPts = el.geometry.map((g) => project(g.lat, g.lon, bounds));
+        const rawPts = el.geometry.map((g) => project(g.lat, g.lon, qBounds));
         if (!isInsideOrOverlaps(rawPts)) continue;
 
         const tags = el.tags;
@@ -393,7 +398,7 @@ out tags geom;
 
       if (buildings.length > 0 || roads.length > 0) {
         return {
-          bounds,
+          bounds: qBounds,
           buildings,
           roads,
           water,
