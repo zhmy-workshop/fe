@@ -22,7 +22,29 @@ const GREEN_LANDUSE = new Set([
   'village_green',
   'park',
   'wood',
+  'orchard',
+  'allotments',
+  'vineyard',
 ]);
+
+const GREEN_LEISURE = new Set(['park', 'garden', 'pitch', 'nature_reserve']);
+
+const GREEN_NATURAL = new Set(['wood', 'scrub', 'grassland']);
+
+const MAJOR_HIGHWAYS = new Set(['motorway', 'trunk', 'primary', 'secondary']);
+
+function isGreeneryTag(tags: Record<string, string>): boolean {
+  return (
+    (tags.leisure !== undefined && GREEN_LEISURE.has(tags.leisure)) ||
+    (tags.natural !== undefined && GREEN_NATURAL.has(tags.natural)) ||
+    (tags.landuse !== undefined && GREEN_LANDUSE.has(tags.landuse))
+  );
+}
+
+export interface FeatureFetchOptions {
+  includeBuildings?: boolean;
+  includeMinorRoads?: boolean;
+}
 
 const ROAD_HIGHWAYS = new Set([
   'motorway',
@@ -489,11 +511,9 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
           }
         });
       } else if (
-        (tags.leisure === 'park' ||
-          tags.natural === 'wood' ||
-          (tags.landuse && GREEN_LANDUSE.has(tags.landuse))) &&
+        isGreeneryTag(tags) &&
         rawPts.length >= 3 &&
-        parks.length < 300
+        parks.length < 400
       ) {
         const clipped = clipPolygonToUnitSquare(rawPts);
         if (clipped.length >= 3) {
@@ -522,24 +542,45 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
   return null;
 }
 
-export async function fetchCityData(bounds: GeoBounds): Promise<CityData> {
-  // Clamp huge bounding boxes around center using a latitude-aware km window (covers <= 4.0 km viewfinders edge-to-edge)
-  const qBounds = clampBoundsToMaxKm(bounds, 4.5);
+export async function fetchMapFeatures(
+  bounds: GeoBounds,
+  options: FeatureFetchOptions = {}
+): Promise<CityData> {
+  const includeBuildings = options.includeBuildings ?? true;
+  const includeMinorRoads = options.includeMinorRoads ?? includeBuildings;
+  const maxSpanKm = includeBuildings ? 4.5 : 25;
+  const qBounds = clampBoundsToMaxKm(bounds, maxSpanKm);
 
   const bbox = `${qBounds.south.toFixed(6)},${qBounds.west.toFixed(6)},${qBounds.north.toFixed(6)},${qBounds.east.toFixed(6)}`;
-  const query = `
+  const highwayRegex = includeMinorRoads
+    ? '^(motorway|trunk|primary|secondary|tertiary|residential|living_street|pedestrian|unclassified)$'
+    : '^(motorway|trunk|primary|secondary)$';
+  const query = includeBuildings
+    ? `
 [out:json][timeout:14];
 (
   way["building"](${bbox});
-  way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|living_street|pedestrian|unclassified)$"](${bbox});
-  way["natural"="water"](${bbox});
-  way["natural"="wood"](${bbox});
+  way["highway"~"${highwayRegex}"](${bbox});
+  way["natural"~"^(water|wood|scrub|grassland)$"](${bbox});
   way["waterway"~"^(river|canal|stream|riverbank)$"](${bbox});
-  way["leisure"="park"](${bbox});
-  way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green|reservoir|basin)$"](${bbox});
+  way["leisure"~"^(park|garden|pitch|nature_reserve)$"](${bbox});
+  way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green|orchard|allotments|vineyard|reservoir|basin)$"](${bbox});
+);
+out tags geom;
+`
+    : `
+[out:json][timeout:14];
+(
+  way["highway"~"${highwayRegex}"](${bbox});
+  way["natural"~"^(water|wood|scrub|grassland)$"](${bbox});
+  way["waterway"~"^(river|canal|stream|riverbank)$"](${bbox});
+  way["leisure"~"^(park|nature_reserve)$"](${bbox});
+  way["landuse"~"^(grass|forest|meadow|recreation_ground|orchard|vineyard|reservoir|basin)$"](${bbox});
 );
 out tags geom;
 `;
+
+  const allowedHighways = includeMinorRoads ? ROAD_HIGHWAYS : MAJOR_HIGHWAYS;
 
   for (const endpoint of OVERPASS_ENDPOINTS) {
     const controller = new AbortController();
@@ -575,7 +616,12 @@ out tags geom;
         if (!isInsideOrOverlaps(rawPts)) continue;
 
         const tags = el.tags;
-        if (tags.building && rawPts.length >= 3 && buildings.length < 4500) {
+        if (
+          includeBuildings &&
+          tags.building &&
+          rawPts.length >= 3 &&
+          buildings.length < 4500
+        ) {
           const clipped = clipPolygonToUnitSquare(rawPts);
           if (clipped.length >= 3) {
             buildings.push({
@@ -586,7 +632,7 @@ out tags geom;
           }
         } else if (
           tags.highway &&
-          ROAD_HIGHWAYS.has(tags.highway) &&
+          allowedHighways.has(tags.highway) &&
           roads.length < 2200
         ) {
           const segs = clipPolylineToUnitSquare(rawPts);
@@ -632,11 +678,9 @@ out tags geom;
             }
           });
         } else if (
-          (tags.leisure === 'park' ||
-            tags.natural === 'wood' ||
-            (tags.landuse && GREEN_LANDUSE.has(tags.landuse))) &&
+          isGreeneryTag(tags) &&
           rawPts.length >= 3 &&
-          parks.length < 300
+          parks.length < 400
         ) {
           const clipped = clipPolygonToUnitSquare(rawPts);
           if (clipped.length >= 3) {
@@ -648,7 +692,13 @@ out tags geom;
         }
       }
 
-      if (buildings.length > 0 || roads.length > 0) {
+      const hasAny =
+        buildings.length > 0 ||
+        roads.length > 0 ||
+        water.length > 0 ||
+        waterLines.length > 0 ||
+        parks.length > 0;
+      if (hasAny) {
         return {
           bounds: qBounds,
           buildings,
@@ -664,8 +714,27 @@ out tags geom;
     }
   }
 
-  const osmFallback = await fetchFromOsmMapApi(bounds);
-  if (osmFallback) return osmFallback;
+  if (includeBuildings) {
+    const osmFallback = await fetchFromOsmMapApi(bounds);
+    if (osmFallback) return osmFallback;
+    return generateProceduralCity(bounds);
+  }
 
-  return generateProceduralCity(bounds);
+  // Wide regional terrain view: return empty OSM overlay rather than fake demo city blocks
+  return {
+    bounds: qBounds,
+    buildings: [],
+    roads: [],
+    water: [],
+    waterLines: [],
+    parks: [],
+    source: 'osm-overpass',
+  };
+}
+
+export async function fetchCityData(bounds: GeoBounds): Promise<CityData> {
+  return fetchMapFeatures(bounds, {
+    includeBuildings: true,
+    includeMinorRoads: true,
+  });
 }

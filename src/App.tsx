@@ -6,7 +6,7 @@ import {
   GeoBounds,
   GeneratedModelStats,
   Language,
-  MapMode,
+  MapLayers,
   MapPreset,
   OrderItem,
   TerrainGrid,
@@ -19,22 +19,14 @@ import {
   WOOD_FINISHES,
 } from './data/catalog';
 import { fetchTerrainGrid } from './services/elevation';
-import { fetchCityData } from './services/overpass';
+import { fetchMapFeatures } from './services/overpass';
 import {
-  buildCityMeshes,
-  buildTerrainSolidGeometry,
-  CityBuildResult,
-  TerrainBuildResult,
+  buildUnifiedMapMeshes,
+  UnifiedBuildResult,
 } from './engine/meshBuilder';
 import { buildBinaryStl, downloadBlob } from './engine/stlExporter';
-import {
-  encode16BitGrayscalePng,
-  rasterizeCityHeightmap,
-} from './engine/heightmapExporter';
-import {
-  buildCityLayeredSvg,
-  buildTerrainContourSvg,
-} from './engine/svgExporter';
+import { encode16BitGrayscalePng } from './engine/heightmapExporter';
+import { buildUnifiedSvg } from './engine/svgExporter';
 import { buildWorkshopJobSpec, slugifyFilename } from './engine/specExporter';
 import { Header } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
@@ -68,6 +60,15 @@ const INITIAL_SETTINGS: FabricationSettings = {
   plaqueSubtitle: '43.91° N · 19.44° E',
   showFrame: true,
   wireframe: false,
+  layers: {
+    elevation: true,
+    water: true,
+    greenery: true,
+    roads: true,
+    buildings: false,
+  },
+  colorStyle: 'natural',
+  waterCutout: false,
 };
 
 export default function App() {
@@ -116,125 +117,141 @@ export default function App() {
   }, []);
 
   const generateFromArea = useCallback(
-    async (overrideMode?: MapMode, overrideBounds?: GeoBounds) => {
-      const activeMode = overrideMode ?? settings.mode;
+    async (
+      overrideBounds?: GeoBounds,
+      overrideIncludeBuildings?: boolean
+    ) => {
       const activeBounds = overrideBounds ?? boundsRef.current;
+      const includeBuildings =
+        overrideIncludeBuildings ?? settings.layers.buildings;
       const aspect = frame.innerWidthMm / frame.innerHeightMm;
 
       setIsGenerating(true);
       try {
-        if (activeMode === 'terrain') {
-          const grid = await fetchTerrainGrid(
-            activeBounds,
-            settings.resolution,
-            aspect
-          );
-          setTerrainGrid(grid);
-        } else {
-          const city = await fetchCityData(activeBounds);
-          setCityData(city);
-        }
+        const [grid, features] = await Promise.all([
+          fetchTerrainGrid(activeBounds, settings.resolution, aspect),
+          fetchMapFeatures(activeBounds, {
+            includeBuildings,
+            includeMinorRoads: includeBuildings,
+          }),
+        ]);
+        setTerrainGrid(grid);
+        setCityData(features);
       } finally {
         setIsGenerating(false);
       }
     },
-    [frame.innerHeightMm, frame.innerWidthMm, settings.mode, settings.resolution]
+    [
+      frame.innerHeightMm,
+      frame.innerWidthMm,
+      settings.layers.buildings,
+      settings.resolution,
+    ]
   );
 
-  // Trigger initial 3D generation on mount once Leaflet initializes bounds
+  // Trigger initial unified 3D generation on mount once Leaflet initializes bounds
   useEffect(() => {
     if (initialLoadDone.current) return;
     initialLoadDone.current = true;
     const timer = window.setTimeout(() => {
-      void generateFromArea('terrain', boundsRef.current);
+      void generateFromArea(boundsRef.current, false);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [generateFromArea]);
 
-  // Build Three.js & exportable terrain geometry live whenever grid/sliders change
-  const terrainResult: TerrainBuildResult | null = useMemo(() => {
-    if (settings.mode !== 'terrain' || !terrainGrid) return null;
-    return buildTerrainSolidGeometry(terrainGrid, frame, settings);
-  }, [settings, terrainGrid, frame]);
+  // Build unified Three.js & exportable geometry live whenever data, layers, or sliders change
+  const unifiedResult: UnifiedBuildResult | null = useMemo(() => {
+    if (!terrainGrid && !cityData) return null;
+    return buildUnifiedMapMeshes(terrainGrid, cityData, frame, settings);
+  }, [settings, terrainGrid, cityData, frame]);
 
   useEffect(() => {
     return () => {
-      terrainResult?.geometry.dispose();
+      unifiedResult?.allExportGeometries.forEach((g) => g.dispose());
     };
-  }, [terrainResult]);
-
-  // Build Three.js & exportable city geometry live whenever city data/sliders change
-  const cityResult: CityBuildResult | null = useMemo(() => {
-    if (settings.mode !== 'city' || !cityData) return null;
-    return buildCityMeshes(cityData, frame, settings);
-  }, [settings, cityData, frame]);
-
-  useEffect(() => {
-    return () => {
-      cityResult?.allExportGeometries.forEach((g) => g.dispose());
-    };
-  }, [cityResult]);
+  }, [unifiedResult]);
 
   const stats: GeneratedModelStats | null = useMemo(() => {
-    if (settings.mode === 'terrain' && terrainResult && terrainGrid) {
-      return {
-        triangles: terrainResult.triangles,
-        widthMm: frame.innerWidthMm,
-        heightMm: frame.innerHeightMm,
-        totalThicknessMm: terrainResult.totalThicknessMm,
-        minElevM: terrainGrid.minElevation,
-        maxElevM: terrainGrid.maxElevation,
-        sourceLabel:
-          terrainGrid.source === 'aws-terrarium'
-            ? t.sourceLiveDem
-            : t.sourceFallback,
-      };
+    if (!unifiedResult) return null;
+    const sources: string[] = [];
+    if (settings.layers.elevation && terrainGrid) {
+      sources.push(
+        terrainGrid.source === 'aws-terrarium' ? 'DEM' : t.sourceFallback
+      );
     }
-    if (settings.mode === 'city' && cityResult && cityData) {
-      return {
-        triangles: cityResult.triangles,
-        widthMm: frame.innerWidthMm,
-        heightMm: frame.innerHeightMm,
-        totalThicknessMm: cityResult.totalThicknessMm,
-        buildingCount: cityData.buildings.length,
-        roadCount: cityData.roads.length,
-        sourceLabel:
-          cityData.source === 'osm-overpass'
-            ? t.sourceLiveOsm
-            : t.sourceFallback,
-      };
+    if (
+      (settings.layers.water ||
+        settings.layers.greenery ||
+        settings.layers.roads ||
+        settings.layers.buildings) &&
+      cityData
+    ) {
+      sources.push(
+        cityData.source === 'osm-overpass' ? 'OSM' : t.sourceFallback
+      );
     }
-    return null;
-  }, [settings.mode, terrainResult, terrainGrid, cityResult, cityData, frame, t]);
+    return {
+      triangles: unifiedResult.triangles,
+      widthMm: frame.innerWidthMm,
+      heightMm: frame.innerHeightMm,
+      totalThicknessMm: unifiedResult.totalThicknessMm,
+      minElevM:
+        settings.layers.elevation && terrainGrid
+          ? terrainGrid.minElevation
+          : undefined,
+      maxElevM:
+        settings.layers.elevation && terrainGrid
+          ? terrainGrid.maxElevation
+          : undefined,
+      buildingCount: cityData?.buildings.length ?? 0,
+      roadCount: cityData?.roads.length ?? 0,
+      sourceLabel: sources.join(' + ') || t.sourceLiveDem,
+    };
+  }, [unifiedResult, terrainGrid, cityData, frame, settings.layers, t]);
 
   const isFallback =
-    (settings.mode === 'terrain' &&
+    (settings.layers.elevation &&
       terrainGrid?.source === 'procedural-fallback') ||
-    (settings.mode === 'city' && cityData?.source === 'procedural-fallback');
+    (settings.layers.buildings && cityData?.source === 'procedural-fallback');
 
   const updateSettings = (patch: Partial<FabricationSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleModeChange = (nextMode: MapMode) => {
-    setSettings((prev) => ({ ...prev, mode: nextMode }));
-    if (nextMode === 'city' && !cityData) {
-      void generateFromArea('city', boundsRef.current);
-    } else if (nextMode === 'terrain' && !terrainGrid) {
-      void generateFromArea('terrain', boundsRef.current);
+  const handleToggleLayer = (key: keyof MapLayers) => {
+    setSettings((prev) => {
+      const nextVal = !prev.layers[key];
+      const nextLayers = { ...prev.layers, [key]: nextVal };
+      const nextMode = nextLayers.buildings ? 'city' : 'terrain';
+      return { ...prev, mode: nextMode, layers: nextLayers };
+    });
+    if (key === 'buildings' && !settings.layers.buildings) {
+      // Enabling 3D buildings: wait briefly for MapSelector zoom cap, then fetch building detail
+      window.setTimeout(() => {
+        void generateFromArea(boundsRef.current, true);
+      }, 420);
     }
   };
 
   const handleSelectPreset = (preset: MapPreset) => {
+    const isCity = preset.mode === 'city';
     setSettings((prev) => ({
       ...prev,
       mode: preset.mode,
+      layers: {
+        ...prev.layers,
+        elevation: true,
+        water: true,
+        greenery: true,
+        roads: true,
+        buildings: isCity,
+      },
       plaqueTitle: (lang === 'sr' ? preset.nameSr : preset.nameEn).toUpperCase(),
       plaqueSubtitle: preset.subtitle,
     }));
     // Wait briefly for Leaflet animation to settle and update boundsRef
     window.setTimeout(() => {
-      void generateFromArea(preset.mode, boundsRef.current);
+      void generateFromArea(boundsRef.current, isCity);
     }, 520);
   };
 
@@ -249,64 +266,42 @@ export default function App() {
   const filePrefix = `${slugifyFilename(settings.plaqueTitle)}-${frame.innerWidthMm}x${frame.innerHeightMm}mm`;
 
   const handleExportStl = () => {
-    const geoms =
-      settings.mode === 'terrain'
-        ? terrainResult
-          ? [terrainResult.geometry]
-          : []
-        : cityResult
-          ? cityResult.allExportGeometries
-          : [];
-    if (geoms.length === 0) return;
+    if (!unifiedResult || unifiedResult.allExportGeometries.length === 0) return;
 
     const stlBuffer = buildBinaryStl(
-      geoms,
-      `zmi_radionica ${settings.mode} ${frame.innerWidthMm}x${frame.innerHeightMm}mm`
+      unifiedResult.allExportGeometries,
+      `zmi_radionica unified ${frame.innerWidthMm}x${frame.innerHeightMm}mm`
     );
     downloadBlob(
       new Blob([stlBuffer], { type: 'application/sla' }),
-      `${filePrefix}-${settings.mode}.stl`
+      `${filePrefix}-${settings.waterCutout ? 'cutout-' : ''}map.stl`
     );
   };
 
   const handleExportHeightmap = () => {
-    if (settings.mode === 'terrain' && terrainResult) {
-      const pngBlob = encode16BitGrayscalePng(
-        terrainResult.normalizedHeights,
-        terrainResult.width,
-        terrainResult.height
-      );
-      downloadBlob(pngBlob, `${filePrefix}-cnc-16bit-heightmap.png`);
-    } else if (settings.mode === 'city' && cityData) {
-      const aspect = frame.innerWidthMm / frame.innerHeightMm;
-      const w = aspect >= 1 ? 1024 : Math.round(1024 * aspect);
-      const h = aspect >= 1 ? Math.round(1024 / aspect) : 1024;
-      const heights = rasterizeCityHeightmap(cityData, w, h);
-      const pngBlob = encode16BitGrayscalePng(heights, w, h);
-      downloadBlob(pngBlob, `${filePrefix}-city-cnc-16bit-heightmap.png`);
-    }
+    if (!unifiedResult) return;
+    const pngBlob = encode16BitGrayscalePng(
+      unifiedResult.normalizedHeights,
+      unifiedResult.width,
+      unifiedResult.height
+    );
+    downloadBlob(pngBlob, `${filePrefix}-cnc-16bit-heightmap.png`);
   };
 
   const handleExportSvg = () => {
-    if (settings.mode === 'terrain' && terrainResult) {
-      const svg = buildTerrainContourSvg(
-        terrainResult.normalizedHeights,
-        terrainResult.width,
-        terrainResult.height,
-        frame,
-        settings
-      );
-      downloadBlob(
-        new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
-        `${filePrefix}-contours-${settings.contourLayers}layers.svg`
-      );
-    } else if (settings.mode === 'city' && cityData) {
-      const svg = buildCityLayeredSvg(cityData, frame, settings);
-      downloadBlob(
-        new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
-        `${filePrefix}-city-layers.svg`
-      );
-    }
+    if (!unifiedResult) return;
+    const svg = buildUnifiedSvg({
+      normalizedHeights: unifiedResult.normalizedHeights,
+      cols: unifiedResult.width,
+      rows: unifiedResult.height,
+      cityData,
+      frame,
+      settings,
+    });
+    downloadBlob(
+      new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
+      `${filePrefix}-${settings.waterCutout ? 'water-cutout-' : ''}layers.svg`
+    );
   };
 
   const handleExportSpec = () => {
@@ -341,9 +336,7 @@ export default function App() {
     setOrders((prev) => [item, ...prev]);
   };
 
-  const modelReady =
-    (settings.mode === 'terrain' && Boolean(terrainResult)) ||
-    (settings.mode === 'city' && Boolean(cityResult));
+  const modelReady = Boolean(unifiedResult);
 
   return (
     <div className="app-shell">
@@ -376,6 +369,7 @@ export default function App() {
                   lang={lang}
                   t={t}
                   mode={settings.mode}
+                  enforceCityLimit={settings.layers.buildings}
                   frame={frame}
                   isGenerating={isGenerating}
                   onBoundsChange={handleBoundsChange}
@@ -390,8 +384,7 @@ export default function App() {
                   wood={wood}
                   material={material}
                   settings={settings}
-                  terrainResult={terrainResult}
-                  cityResult={cityResult}
+                  unifiedResult={unifiedResult}
                   stats={stats}
                   isFallback={isFallback}
                   onToggleFrame={() =>
@@ -399,6 +392,14 @@ export default function App() {
                   }
                   onToggleWireframe={() =>
                     updateSettings({ wireframe: !settings.wireframe })
+                  }
+                  onToggleColorStyle={() =>
+                    updateSettings({
+                      colorStyle:
+                        settings.colorStyle === 'natural'
+                          ? 'material'
+                          : 'natural',
+                    })
                   }
                 />
               </div>
@@ -410,7 +411,7 @@ export default function App() {
                   t={t}
                   settings={settings}
                   onChange={updateSettings}
-                  onModeChange={handleModeChange}
+                  onToggleLayer={handleToggleLayer}
                 />
               </div>
             </div>

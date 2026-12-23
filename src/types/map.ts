@@ -1,6 +1,15 @@
 export type Language = 'sr' | 'en';
 export type Currency = 'RSD' | 'EUR';
 export type MapMode = 'terrain' | 'city';
+export type ColorStyle = 'material' | 'natural';
+
+export interface MapLayers {
+  elevation: boolean;
+  water: boolean;
+  greenery: boolean;
+  roads: boolean;
+  buildings: boolean;
+}
 
 export interface GeoBounds {
   north: number;
@@ -86,6 +95,12 @@ export interface FabricationSettings {
   showFrame: boolean;
   /** Wireframe inspection mode */
   wireframe: boolean;
+  /** Option A: unified layer toggles combining elevation + OSM city features */
+  layers: MapLayers;
+  /** Color mode: single filament/wood material vs natural/thematic painted preview */
+  colorStyle: ColorStyle;
+  /** When true, cut water areas completely through to Z=0 so a glossy backing layer sits beneath */
+  waterCutout: boolean;
 }
 
 export interface TerrainGrid {

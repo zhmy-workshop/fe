@@ -24,6 +24,12 @@ export function buildWorkshopJobSpec(params: {
     generatedAt: new Date().toISOString(),
     productType: 'framed-3d-map',
     mode: settings.mode,
+    layers: settings.layers,
+    colorStyle: settings.colorStyle,
+    waterCutout: settings.waterCutout,
+    waterBackingNote: settings.waterCutout && settings.layers.water
+      ? 'Water features are cut completely through to Z=0. Place a glossy blue acrylic, foil, or epoxy backing sheet matching innerInsertWidthMm x innerInsertHeightMm beneath the relief.'
+      : null,
     plaque: {
       title: settings.plaqueTitle,
       subtitle: settings.plaqueSubtitle,
