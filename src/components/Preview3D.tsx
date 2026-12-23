@@ -80,11 +80,16 @@ function createPlaqueTexture(
     ctx.textBaseline = 'middle';
 
     ctx.font = '600 46px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText((title || 'ŽMI RADIONICA').slice(0, 32).toUpperCase(), 512, 62);
+    ctx.fillText(
+      (title || 'ŽMI RADIONICA').slice(0, 42).toUpperCase(),
+      512,
+      62,
+      940
+    );
 
     ctx.globalAlpha = 0.78;
     ctx.font = '500 24px "JetBrains Mono", monospace';
-    ctx.fillText((subtitle || '').slice(0, 48), 512, 114);
+    ctx.fillText((subtitle || '').slice(0, 56), 512, 114, 940);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

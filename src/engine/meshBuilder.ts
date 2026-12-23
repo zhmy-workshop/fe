@@ -346,25 +346,37 @@ export function buildCityMeshes(
   const baseGeometry = mergeNonIndexedGeometries([baseRaw]);
   baseRaw.dispose();
 
-  // 2. Water layer (subtle 0.45mm raised/stepped water basin pad)
-  const waterParts: THREE.BufferGeometry[] = [];
-  for (const w of city.water) {
-    const g = createPolygonPrism(w.polygon, widthMm, heightMm, baseMm - 0.1, 0.55);
-    if (g) waterParts.push(g);
-  }
-  const waterGeometry = mergeNonIndexedGeometries(waterParts);
-  waterParts.forEach((g) => g.dispose());
-
-  // 3. Park pads (0.85mm subtle relief)
+  // 2. Park pads (subtle 0.40mm ground relief, BELOW water so lakes/rivers are never buried)
   const parkParts: THREE.BufferGeometry[] = [];
   for (const p of city.parks) {
-    const g = createPolygonPrism(p.polygon, widthMm, heightMm, baseMm - 0.1, 0.95);
+    const g = createPolygonPrism(p.polygon, widthMm, heightMm, baseMm - 0.1, 0.5);
     if (g) parkParts.push(g);
   }
   const parksGeometry = mergeNonIndexedGeometries(parkParts);
   parkParts.forEach((g) => g.dispose());
 
-  // 4. Road ribbons (tiered widths and crisp 1.1..1.7mm relief for tactile printing/CNC)
+  // 3. Water layer (0.75mm raised pad above parks + linear river/canal/stream ribbons)
+  const waterParts: THREE.BufferGeometry[] = [];
+  for (const w of city.water) {
+    const g = createPolygonPrism(w.polygon, widthMm, heightMm, baseMm - 0.1, 0.85);
+    if (g) waterParts.push(g);
+  }
+  for (const wl of city.waterLines ?? []) {
+    const wlW = wl.tier === 'river' ? 3.2 : wl.tier === 'canal' ? 2.2 : 1.4;
+    const segs = createRoadRibbon(
+      wl.points,
+      widthMm,
+      heightMm,
+      wlW,
+      baseMm - 0.1,
+      0.85
+    );
+    waterParts.push(...segs);
+  }
+  const waterGeometry = mergeNonIndexedGeometries(waterParts);
+  waterParts.forEach((g) => g.dispose());
+
+  // 4. Road ribbons (tiered widths and crisp 1.2..1.8mm relief above parks & water)
   const roadParts: THREE.BufferGeometry[] = [];
   for (const road of city.roads) {
     const roadW =
@@ -376,7 +388,13 @@ export function buildCityMeshes(
             ? 1.5
             : 1.0;
     const roadH =
-      road.tier === 'motorway' ? 1.7 : road.tier === 'primary' ? 1.45 : 1.15;
+      road.tier === 'motorway'
+        ? 1.95
+        : road.tier === 'primary'
+          ? 1.75
+          : road.tier === 'secondary'
+            ? 1.55
+            : 1.35;
     const segs = createRoadRibbon(
       road.points,
       widthMm,
@@ -404,7 +422,7 @@ export function buildCityMeshes(
   for (const b of city.buildings) {
     const hMm = Math.min(
       settings.maxReliefHeightMm * 1.15,
-      Math.max(1.8, b.heightMeters * scaleFactor)
+      Math.max(2.0, b.heightMeters * scaleFactor)
     );
     const g = createPolygonPrism(
       b.polygon,
