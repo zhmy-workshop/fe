@@ -356,41 +356,63 @@ function clampBoundsToMaxKm(bounds: GeoBounds, maxSpanKm: number): GeoBounds {
 }
 
 async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
-  // OSM /api/0.6/map has a 50,000-node limit, so clamp to a focused urban window
-  const maxSpanLat = 0.012;
-  const maxSpanLng = 0.016;
-  const cLat = (bounds.north + bounds.south) / 2;
-  const cLng = (bounds.east + bounds.west) / 2;
-  const qBounds: GeoBounds = {
-    south: Math.max(bounds.south, cLat - maxSpanLat / 2),
-    north: Math.min(bounds.north, cLat + maxSpanLat / 2),
-    west: Math.max(bounds.west, cLng - maxSpanLng / 2),
-    east: Math.min(bounds.east, cLng + maxSpanLng / 2),
+  // Match the same 4.5 km ceiling as Overpass, tiling requests so each tile stays under OSM's 50,000-node limit
+  const qBounds = clampBoundsToMaxKm(bounds, 4.5);
+  const TILE_MAX_LAT = 0.014;
+  const TILE_MAX_LNG = 0.02;
+  const spanLat = qBounds.north - qBounds.south;
+  const spanLng = qBounds.east - qBounds.west;
+  const rows = Math.min(3, Math.max(1, Math.ceil(spanLat / TILE_MAX_LAT)));
+  const cols = Math.min(3, Math.max(1, Math.ceil(spanLng / TILE_MAX_LNG)));
+  const stepLat = spanLat / rows;
+  const stepLng = spanLng / cols;
+
+  const tiles: GeoBounds[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      tiles.push({
+        south: qBounds.south + r * stepLat,
+        north: qBounds.south + (r + 1) * stepLat,
+        west: qBounds.west + c * stepLng,
+        east: qBounds.west + (c + 1) * stepLng,
+      });
+    }
+  }
+
+  const nodeMap = new Map<number, { lat: number; lon: number }>();
+  const wayMap = new Map<number, OverpassElement>();
+
+  const fetchTile = async (tile: GeoBounds): Promise<void> => {
+    const bbox = `${tile.west.toFixed(6)},${tile.south.toFixed(6)},${tile.east.toFixed(6)},${tile.north.toFixed(6)}`;
+    const url = `https://api.openstreetmap.org/api/0.6/map?bbox=${bbox}`;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      window.clearTimeout(timeout);
+      if (!response.ok) return;
+      const json = (await response.json()) as { elements?: OverpassElement[] };
+      for (const el of json.elements ?? []) {
+        if (el.type === 'node' && el.lat !== undefined && el.lon !== undefined) {
+          nodeMap.set(el.id, { lat: el.lat, lon: el.lon });
+        } else if (el.type === 'way' && el.nodes && el.nodes.length >= 2 && el.tags) {
+          wayMap.set(el.id, el);
+        }
+      }
+    } catch {
+      window.clearTimeout(timeout);
+    }
   };
 
-  const bbox = `${qBounds.west.toFixed(6)},${qBounds.south.toFixed(6)},${qBounds.east.toFixed(6)},${qBounds.north.toFixed(6)}`;
-  const url = `https://api.openstreetmap.org/api/0.6/map?bbox=${bbox}`;
-
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 25000);
   try {
-    const response = await fetch(url, {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    window.clearTimeout(timeout);
-    if (!response.ok) return null;
-
-    const json = (await response.json()) as { elements?: OverpassElement[] };
-    const elements = json.elements ?? [];
-    if (elements.length === 0) return null;
-
-    const nodeMap = new Map<number, { lat: number; lon: number }>();
-    for (const el of elements) {
-      if (el.type === 'node' && el.lat !== undefined && el.lon !== undefined) {
-        nodeMap.set(el.id, { lat: el.lat, lon: el.lon });
-      }
+    // Fetch in polite batches of 2 so all tiles match the exact selected viewfinder
+    for (let i = 0; i < tiles.length; i += 2) {
+      await Promise.all(tiles.slice(i, i + 2).map(fetchTile));
     }
+    if (wayMap.size === 0) return null;
 
     const buildings: CityBuilding[] = [];
     const roads: CityRoad[] = [];
@@ -398,8 +420,8 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
     const waterLines: CityWaterway[] = [];
     const parks: CityPolygon[] = [];
 
-    for (const el of elements) {
-      if (el.type !== 'way' || !el.nodes || el.nodes.length < 2 || !el.tags) {
+    for (const el of wayMap.values()) {
+      if (!el.nodes || el.nodes.length < 2 || !el.tags) {
         continue;
       }
       const rawPts: NormalizedPoint[] = [];
@@ -410,7 +432,7 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
       if (rawPts.length < 2 || !isInsideOrOverlaps(rawPts)) continue;
 
       const tags = el.tags;
-      if (tags.building && rawPts.length >= 3 && buildings.length < 3500) {
+      if (tags.building && rawPts.length >= 3 && buildings.length < 4500) {
         const clipped = clipPolygonToUnitSquare(rawPts);
         if (clipped.length >= 3) {
           buildings.push({
@@ -495,7 +517,7 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
       };
     }
   } catch {
-    window.clearTimeout(timeout);
+    return null;
   }
   return null;
 }
@@ -553,7 +575,7 @@ out tags geom;
         if (!isInsideOrOverlaps(rawPts)) continue;
 
         const tags = el.tags;
-        if (tags.building && rawPts.length >= 3 && buildings.length < 3500) {
+        if (tags.building && rawPts.length >= 3 && buildings.length < 4500) {
           const clipped = clipPolygonToUnitSquare(rawPts);
           if (clipped.length >= 3) {
             buildings.push({
