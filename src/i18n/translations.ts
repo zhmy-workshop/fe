@@ -16,6 +16,37 @@ export interface Dictionary {
   navCollection: string;
   navProcess: string;
   navOrder: string;
+  authSignIn: string;
+  authRegister: string;
+  authSignOut: string;
+  authAccount: string;
+  authModalTitleLogin: string;
+  authModalTitleRegister: string;
+  authTabLogin: string;
+  authTabRegister: string;
+  authNameLabel: string;
+  authNamePlaceholder: string;
+  authEmailLabel: string;
+  authEmailPlaceholder: string;
+  authPasswordLabel: string;
+  authPasswordHint: string;
+  authSubmitLogin: string;
+  authSubmitRegister: string;
+  authSubmitting: string;
+  authSwitchToRegister: string;
+  authSwitchToLogin: string;
+  authErrInvalid: string;
+  authErrExists: string;
+  authErrRateLimit: string;
+  authErrGeneric: string;
+  authErrNetwork: string;
+  guestGateBadge: string;
+  guestGateTitle: string;
+  guestGateDesc: string;
+  guestGateCtaRegister: string;
+  guestGateCtaLogin: string;
+  guestShowcaseTitle: string;
+  guestPerks: string[];
   heroBadge: string;
   heroTitle: string;
   heroSubtitle: string;
@@ -56,33 +87,25 @@ export interface Dictionary {
   maxReliefHeight: string;
   exaggeration: string;
   smoothing: string;
-  meshResolution: string;
-  contourLayers: string;
   buildingHeight: string;
   showFrame: string;
   wireframe: string;
   previewHint: string;
+  previewEmptyTitle: string;
+  previewEmptyDesc: string;
+  previewLoading: string;
+  previewErrRateLimit: string;
+  previewErrSession: string;
+  previewErrGeneric: string;
   sourceLiveDem: string;
   sourceLiveOsm: string;
   sourceFallback: string;
   fallbackNotice: string;
-  exportSectionTitle: string;
-  exportSectionDesc: string;
-  exportStlTitle: string;
-  exportStlDesc: string;
-  exportHeightmapTitle: string;
-  exportHeightmapDesc: string;
-  exportSvgTitle: string;
-  exportSvgDesc: string;
-  exportSpecTitle: string;
-  exportSpecDesc: string;
-  downloadBtn: string;
-  exporting: string;
+  orderBarTitle: string;
+  orderBarDesc: string;
   addToOrder: string;
   addedToOrder: string;
   totalPrice: string;
-  fabricationNotesTitle: string;
-  fabricationNotes: string[];
   statsTriangles: string;
   statsPrintSize: string;
   statsElevation: string;
@@ -101,7 +124,6 @@ export interface Dictionary {
   drawerTotal: string;
   drawerCopyOrder: string;
   drawerCopied: string;
-  drawerDownloadAllSpec: string;
   footerRights: string;
   footerNote: string;
   cityTooLargeHint: string;
@@ -127,82 +149,106 @@ export const translations: Record<Language, Dictionary> = {
     navCollection: 'Kolekcija',
     navProcess: 'Kako nastaje',
     navOrder: 'Porudžbina',
+    authSignIn: 'Prijavi se',
+    authRegister: 'Registruj se',
+    authSignOut: 'Odjavi se',
+    authAccount: 'Nalog',
+    authModalTitleLogin: 'Prijavi se u 3D Map Studio',
+    authModalTitleRegister: 'Napravi besplatan nalog',
+    authTabLogin: 'Prijava',
+    authTabRegister: 'Registracija',
+    authNameLabel: 'Ime i prezime',
+    authNamePlaceholder: 'npr. Marko Petrović',
+    authEmailLabel: 'Email adresa',
+    authEmailPlaceholder: 'ti@primer.rs',
+    authPasswordLabel: 'Lozinka',
+    authPasswordHint: 'Najmanje 8 karaktera.',
+    authSubmitLogin: 'Prijavi se',
+    authSubmitRegister: 'Kreiraj nalog i otključaj studio',
+    authSubmitting: 'Sačekaj...',
+    authSwitchToRegister: 'Nemaš nalog? Registruj se besplatno',
+    authSwitchToLogin: 'Već imaš nalog? Prijavi se',
+    authErrInvalid: 'Pogrešan email ili lozinka.',
+    authErrExists: 'Nalog sa ovom email adresom već postoji.',
+    authErrRateLimit: 'Previše pokušaja. Pokušaj ponovo za minut.',
+    authErrGeneric: 'Došlo je do greške. Pokušaj ponovo.',
+    authErrNetwork: 'Nije moguće povezivanje sa serverom. Proveri da li je API pokrenut.',
+    guestGateBadge: 'Samo za registrovane korisnike · Besplatan nalog',
+    guestGateTitle: 'Otključaj interaktivni 3D Map Studio',
+    guestGateDesc:
+      'Gosti mogu da pogledaju naše izdvojene radove. Za biranje sopstvene lokacije, rotiranje 3D pregleda i prilagođavanje slojeva potreban je besplatan nalog.',
+    guestGateCtaRegister: 'Registruj se besplatno',
+    guestGateCtaLogin: 'Već imam nalog — Prijavi se',
+    guestShowcaseTitle: 'Izdvojeni radovi iz radionice',
+    guestPerks: [
+      'Interaktivni 3D pregled bilo koje lokacije na svetu',
+      'Kombinovanje reljefa, reka, zelenila, ulica i zgrada',
+      'Prilagođavanje rama, drveta, posvete i izreza za vodu',
+    ],
     heroBadge: 'Ručna izrada u Srbiji · 3D štampa + masivno drvo',
     heroTitle: 'Tvoje omiljeno mesto na mapi, pretvoreno u 3D reljef u drvenom ramu.',
     heroSubtitle:
-      'Izaberi bilo koju planinu, reku, grad ili kraj na mapi. Naš studio odmah pravi 3D model sa realnim visinama ili zgradama i izvozi fajlove spremne za 3D štampač ili CNC mašinu.',
+      'Izaberi bilo koju planinu, reku, grad ili kraj na mapi. Pogledaj 3D pregled u drvenom ramu, a naša radionica ručno izrađuje finalni reljef od PLA materijala ili masivnog drveta.',
     heroCtaPrimary: 'Otvori 3D Map Studio',
     heroCtaSecondary: 'Pogledaj celu radionicu',
     heroStats: {
       wood: 'Masivni hrast, orah i jasen',
-      export: 'STL · 16-bit PNG · Slojeviti SVG',
+      export: 'Zaštićena izrada u radionici',
       madeIn: 'žmi_radionica · Srbija',
     },
-    studioEyebrow: 'Interaktivni konfigurator & CAM/3D izvoz',
+    studioEyebrow: 'Interaktivni konfigurator u drvenom ramu',
     studioTitle: 'Napravi svoju 3D mapu',
     studioDesc:
-      'Pomeri i zumiraj mapu da izabereš kadar, podesi drveni ram i materijal, a zatim preuzmi produkcione fajlove za štampu ili CNC obradu.',
+      'Pomeri i zumiraj mapu da izabereš kadar, podesi drveni ram, materijal i posvetu, pa dodaj gotov rad u porudžbinu.',
     step1Title: '1. Izaberi oblast na mapi',
     step2Title: '2. 3D pregled u drvenom ramu',
-    step3Title: '3. Podesi ram, materijal i izvoz',
+    step3Title: '3. Podesi ram i materijal',
     searchPlaceholder: 'Pretraži mesto (npr. Beograd, Tara, Zlatibor, Novi Sad...)',
     searchButton: 'Nađi',
     searching: 'Tražim...',
     presetsLabel: 'Brzi izbor:',
     areaLabel: 'Izabrana oblast',
-    generateBtn: 'Generiši 3D model iz ove oblasti',
-    generatingTerrain: 'Učitavam reljefne podatke (DEM)...',
-    generatingCity: 'Učitavam ulice i zgrade (OpenStreetMap)...',
+    generateBtn: 'Generiši 3D pregled ove oblasti',
+    generatingTerrain: 'Učitavam reljefne podatke...',
+    generatingCity: 'Učitavam ulice i zgrade...',
     modeLabel: 'Tip mape',
     modeTerrain: 'Reljef / Topografija',
-    modeTerrainDesc: 'Planine, doline, reke i obale (realni DEM podaci)',
+    modeTerrainDesc: 'Planine, doline, reke i obale',
     modeCity: 'Gradska mapa',
-    modeCityDesc: 'Ulice, reke, parkovi i 3D zgrade (OpenStreetMap)',
+    modeCityDesc: 'Ulice, reke, parkovi i 3D zgrade',
     frameSizeLabel: 'Dimenzija drvenog rama',
     woodFinishLabel: 'Vrsta drveta',
     reliefMaterialLabel: 'Materijal mape (3D štampa / CNC)',
     engravingLabel: 'Gravura na ramu / pločici',
     plaqueTitlePlaceholder: 'Naziv (npr. PLANINA TARA)',
     plaqueSubtitlePlaceholder: 'Podnaslov ili koordinate',
-    makerSettingsToggle: 'Parametri za 3D štampu & CNC (Radionica)',
+    makerSettingsToggle: 'Dodatno podešavanje reljefa',
     baseThickness: 'Debljina osnove (mm)',
     maxReliefHeight: 'Maks. visina reljefa (mm)',
     exaggeration: 'Vertikalno naglašavanje',
     smoothing: 'Glađenje reljefa',
-    meshResolution: 'Rezolucija mreže (tačke)',
-    contourLayers: 'Broj CNC/laser slojeva (SVG)',
     buildingHeight: 'Skala visine zgrada',
     showFrame: 'Prikaži drveni ram',
     wireframe: 'Mreža (Wireframe)',
     previewHint: 'Prevuci za rotaciju · Skrol za zum · Desni klik za pomeranje',
-    sourceLiveDem: 'Realni DEM reljef (AWS Terrarium)',
-    sourceLiveOsm: 'Realni podaci grada (OpenStreetMap)',
-    sourceFallback: 'Demo reljef (offline/ograničen API)',
+    previewEmptyTitle: 'Spreman za tvoj 3D pregled',
+    previewEmptyDesc: 'Izaberi oblast i klikni „Generiši” da učitaš zaštićeni 3D pregled.',
+    previewLoading: 'Generišem zaštićeni 3D pregled na serveru...',
+    previewErrRateLimit: 'Dostignut je limit pregleda po minutu. Sačekaj trenutak pa pokušaj ponovo.',
+    previewErrSession: 'Sesija je istekla. Prijavi se ponovo da nastaviš prilagođavanje.',
+    previewErrGeneric: 'Nije uspelo učitavanje 3D pregleda. Pokušaj ponovo.',
+    sourceLiveDem: 'Realni reljef (server)',
+    sourceLiveOsm: 'Realni podaci grada (server)',
+    sourceFallback: 'Demo pregled',
     fallbackNotice:
       'Spoljni servis trenutno nije odgovorio — prikazan je proceduralni pregled. Klikni ponovo „Generiši” za ponovni pokušaj.',
-    exportSectionTitle: 'Produkcija: fajlovi za 3D štampač i CNC',
-    exportSectionDesc:
-      'Svi fajlovi su skalirani u tačnim milimetrima kako bi mapa savršeno legla u izabrani drveni ram.',
-    exportStlTitle: 'Binarni STL (3D štampa & 3D CNC)',
-    exportStlDesc: 'Zatvoreno (watertight) telo u mm — spremno za Bambu Studio, PrusaSlicer, Cura ili Aspire.',
-    exportHeightmapTitle: '16-bit PNG Heightmap (CNC reljef)',
-    exportHeightmapDesc: 'Glatka 16-bitna mapa visine bez stepenica — za Vectric Aspire, VCarve, Carveco ili Fusion 360.',
-    exportSvgTitle: 'Slojeviti SVG (2.5D CNC & Laser)',
-    exportSvgDesc: 'Izohipse ili gradski slojevi u mm — za sečenje špera, graviranje i slojevite drvene mape.',
-    exportSpecTitle: 'Radni nalog (JSON specifikacija)',
-    exportSpecDesc: 'Sve mere rama, koordinate, materijal i podešavanja za proizvodnju u radionici.',
-    downloadBtn: 'Preuzmi',
-    exporting: 'Generišem...',
+    orderBarTitle: 'Tvoja konfiguracija je spremna',
+    orderBarDesc:
+      'Produkcionu pripremu (3D štampa / CNC) radimo isključivo u našoj radionici nakon potvrde porudžbine.',
     addToOrder: 'Dodaj u porudžbinu',
     addedToOrder: 'Dodato u porudžbinu!',
     totalPrice: 'Okvirna cena gotovog rada',
-    fabricationNotesTitle: 'Preporuka za izradu u radionici',
-    fabricationNotes: [
-      '3D štampa: 0.12–0.16 mm sloj, 15% gyroid ispuna, 3 perimetra, mat PLA za fin reljef.',
-      'CNC drvo: grubo glodanje 6 mm ravnim glodalom, fino završno 1.5–2 mm kuglastim (ball-nose) uz 8–10% stepover.',
-      'Drveni ram: falc (rabbet) dubine 6–8 mm sa tolerancijom +0.5 mm oko mape za lako uklapanje.',
-    ],
-    statsTriangles: 'Trouglovi (STL)',
+    statsTriangles: 'Trouglovi (pregled)',
     statsPrintSize: 'Dimenzija umetka',
     statsElevation: 'Nadmorska visina',
     statsCityObjects: 'Zgrade / Ulice',
@@ -220,8 +266,8 @@ export const translations: Record<Language, Dictionary> = {
         desc: 'Kupac na mapi odabere grad u kom je rođen, planinu na koju voli da ide ili omiljenu obalu, zajedno sa posvetom.',
       },
       {
-        title: '2. Automatska 3D / CNC priprema',
-        desc: 'Sistem pretvara geografske podatke u tačan STL model, 16-bitnu mapu visine za CNC i slojeviti SVG za laser.',
+        title: '2. Zaštićena priprema u radionici',
+        desc: 'Naš server priprema tačne produkcione fajlove samo za potvrđene porudžbine i našu radionicu.',
       },
       {
         title: '3. Štampa ili CNC rezbarenje',
@@ -238,7 +284,6 @@ export const translations: Record<Language, Dictionary> = {
     drawerTotal: 'Ukupno',
     drawerCopyOrder: 'Kopiraj rezime porudžbine',
     drawerCopied: 'Kopirano! Spreman za slanje',
-    drawerDownloadAllSpec: 'Preuzmi JSON porudžbine',
     footerRights: '© 2026 žmi_radionica · Sva prava zadržana',
     footerNote: 'Napravljeno za 3D štampu, CNC radionicu i ručnu obradu drveta u Srbiji.',
     cityTooLargeHint:
@@ -251,12 +296,12 @@ export const translations: Record<Language, Dictionary> = {
     layerBuildings: '3D Zgrade (≤ 4 km)',
     waterCutoutLabel: 'Izrez za vodu (otvor do dna za sjajni sloj)',
     waterCutoutHint:
-      'Proseca reke i jezera potpuno kroz reljef (Z = 0) kako bi se ispod ubacio sjajni akril, folija ili epoksi sloj.',
+      'Proseca reke i jezera potpuno kroz reljef kako bi se ispod ubacio sjajni akril, folija ili epoksi sloj.',
     colorStyleLabel: 'Prikaz boja u 3D pregledu',
     colorStyleNatural: 'Prirodne boje',
     colorStyleMaterial: 'Jedan materijal',
     naturalColorsToggle: 'Prirodne boje',
-    generatingUnified: 'Učitavam reljef i OpenStreetMap slojeve...',
+    generatingUnified: 'Generišem reljef i gradske slojeve...',
   },
   en: {
     brandTagline: 'Wood · 3D Print · CNC · Serbia',
@@ -264,82 +309,106 @@ export const translations: Record<Language, Dictionary> = {
     navCollection: 'Workshop',
     navProcess: 'How It’s Made',
     navOrder: 'Order',
+    authSignIn: 'Sign In',
+    authRegister: 'Register',
+    authSignOut: 'Sign Out',
+    authAccount: 'Account',
+    authModalTitleLogin: 'Sign in to 3D Map Studio',
+    authModalTitleRegister: 'Create your free account',
+    authTabLogin: 'Sign In',
+    authTabRegister: 'Register',
+    authNameLabel: 'Full name',
+    authNamePlaceholder: 'e.g. Marko Petrović',
+    authEmailLabel: 'Email address',
+    authEmailPlaceholder: 'you@example.com',
+    authPasswordLabel: 'Password',
+    authPasswordHint: 'At least 8 characters.',
+    authSubmitLogin: 'Sign In',
+    authSubmitRegister: 'Create Account & Unlock Studio',
+    authSubmitting: 'Please wait...',
+    authSwitchToRegister: 'New here? Create a free account',
+    authSwitchToLogin: 'Already have an account? Sign in',
+    authErrInvalid: 'Incorrect email or password.',
+    authErrExists: 'An account with this email already exists.',
+    authErrRateLimit: 'Too many attempts. Please try again in a minute.',
+    authErrGeneric: 'Something went wrong. Please try again.',
+    authErrNetwork: 'Could not reach the backend server. Make sure the API is running.',
+    guestGateBadge: 'Registered Members Only · Free Account',
+    guestGateTitle: 'Unlock the Interactive 3D Map Studio',
+    guestGateDesc:
+      'Guests can browse our curated workshop showcases. Create a free account to pick any location on Earth, orbit live 3D previews, and customize layers and frames.',
+    guestGateCtaRegister: 'Create Free Account',
+    guestGateCtaLogin: 'I Have an Account — Sign In',
+    guestShowcaseTitle: 'Curated Workshop Showcases',
+    guestPerks: [
+      'Interactive 3D previews of any location on Earth',
+      'Combine terrain elevation, rivers, parks, roads & buildings',
+      'Customize solid wood frames, finishes, engraving & glossy water cutouts',
+    ],
     heroBadge: 'Handcrafted in Serbia · 3D Print & CNC + Solid Wood',
     heroTitle: 'Turn any place on Earth into a framed 3D relief map.',
     heroSubtitle:
-      'Pick any mountain, river, coastline, or city block on the map. Our studio generates a real elevation or 3D building model and exports print-ready STL, 16-bit CNC heightmaps, and layered SVGs.',
+      'Pick any mountain, river, coastline, or city block. Preview your piece inside a solid wood frame while our workshop handles precision 3D printing and CNC carving.',
     heroCtaPrimary: 'Launch 3D Map Studio',
     heroCtaSecondary: 'Explore the Workshop',
     heroStats: {
       wood: 'Solid Oak, Walnut & Ash',
-      export: 'STL · 16-bit PNG · Layered SVG',
+      export: 'Protected Workshop Fabrication',
       madeIn: 'žmi_radionica · Serbia',
     },
-    studioEyebrow: 'Interactive Configurator & CAM/3D Export',
+    studioEyebrow: 'Interactive Configurator in Solid Wood Frame',
     studioTitle: 'Design Your Custom 3D Map',
     studioDesc:
-      'Pan and zoom to frame your exact location, choose your wooden frame and material, and export production-ready files for 3D printing or CNC.',
+      'Pan and zoom to frame your exact location, choose your wooden frame and material, and add your finished piece to your order.',
     step1Title: '1. Select Area on Map',
     step2Title: '2. Live 3D Framed Preview',
-    step3Title: '3. Frame, Material & Fabrication',
+    step3Title: '3. Frame & Material',
     searchPlaceholder: 'Search any place (e.g. Belgrade, Tara, Alps, Paris...)',
     searchButton: 'Find',
     searching: 'Searching...',
     presetsLabel: 'Quick picks:',
     areaLabel: 'Selected footprint',
-    generateBtn: 'Generate 3D Model from Selection',
-    generatingTerrain: 'Fetching elevation tiles (DEM)...',
-    generatingCity: 'Fetching streets & buildings (OpenStreetMap)...',
+    generateBtn: 'Generate 3D Preview from Selection',
+    generatingTerrain: 'Loading elevation preview...',
+    generatingCity: 'Loading streets & buildings...',
     modeLabel: 'Map Mode',
     modeTerrain: 'Terrain / Topographic',
-    modeTerrainDesc: 'Mountains, valleys, rivers & coasts (real DEM elevation)',
+    modeTerrainDesc: 'Mountains, valleys, rivers & coasts',
     modeCity: 'City Map',
-    modeCityDesc: 'Streets, water, parks & 3D buildings (OpenStreetMap)',
+    modeCityDesc: 'Streets, water, parks & 3D buildings',
     frameSizeLabel: 'Wooden Frame Size',
     woodFinishLabel: 'Wood Species',
     reliefMaterialLabel: 'Map Material (3D Print / CNC)',
     engravingLabel: 'Frame Plaque Engraving',
     plaqueTitlePlaceholder: 'Title (e.g. TARA MOUNTAIN)',
     plaqueSubtitlePlaceholder: 'Subtitle or coordinates',
-    makerSettingsToggle: '3D Print & CNC Parameters (Maker Controls)',
+    makerSettingsToggle: 'Advanced Relief Options',
     baseThickness: 'Base Plate Thickness (mm)',
     maxReliefHeight: 'Max Relief Height (mm)',
     exaggeration: 'Vertical Exaggeration',
     smoothing: 'Terrain Smoothing',
-    meshResolution: 'Mesh Resolution (grid)',
-    contourLayers: 'CNC / Laser Contour Layers (SVG)',
     buildingHeight: 'Building Height Scale',
     showFrame: 'Show Wood Frame',
     wireframe: 'Wireframe',
     previewHint: 'Drag to orbit · Scroll to zoom · Right-drag to pan',
-    sourceLiveDem: 'Live DEM Terrain (AWS Terrarium)',
-    sourceLiveOsm: 'Live City Geometry (OpenStreetMap)',
-    sourceFallback: 'Demo Geometry (offline/API rate-limited)',
+    previewEmptyTitle: 'Ready for your 3D preview',
+    previewEmptyDesc: 'Frame an area and click Generate to load your protected 3D preview.',
+    previewLoading: 'Generating protected 3D preview on server...',
+    previewErrRateLimit: 'Preview rate limit reached for this minute. Please wait a moment and try again.',
+    previewErrSession: 'Your session expired. Please sign in again to continue customizing.',
+    previewErrGeneric: 'Could not load 3D preview. Please try again.',
+    sourceLiveDem: 'Live Elevation (server)',
+    sourceLiveOsm: 'Live City Data (server)',
+    sourceFallback: 'Demo Preview',
     fallbackNotice:
       'External map data service did not respond — showing procedural preview. Click Generate again to retry live fetch.',
-    exportSectionTitle: 'Production Exports: 3D Printer & CNC',
-    exportSectionDesc:
-      'All exports are scaled in exact physical millimeters to drop straight into the chosen wooden frame rabbet.',
-    exportStlTitle: 'Binary STL (3D Print & 3D CNC)',
-    exportStlDesc: 'Watertight manifold solid in mm — ready for Bambu Studio, PrusaSlicer, Cura, or Vectric Aspire.',
-    exportHeightmapTitle: '16-bit PNG Heightmap (CNC Relief)',
-    exportHeightmapDesc: 'Smooth 65,535-level grayscale heightmap — no stair-stepping in Aspire, VCarve, Carveco, or Fusion 360.',
-    exportSvgTitle: 'Layered SVG (2.5D CNC & Laser)',
-    exportSvgDesc: 'True-scale millimeter contour slices or separated city layers for plywood/acrylic laser & router cutting.',
-    exportSpecTitle: 'Workshop Job Sheet (JSON)',
-    exportSpecDesc: 'Exact frame cut dimensions, geo-bounds, engraving text, and slicer/CNC settings for fulfillment.',
-    downloadBtn: 'Download',
-    exporting: 'Exporting...',
+    orderBarTitle: 'Your configuration is ready',
+    orderBarDesc:
+      'Production files for 3D printing and CNC carving are generated securely in our workshop after your order is confirmed.',
     addToOrder: 'Add to Order',
     addedToOrder: 'Added to Order!',
     totalPrice: 'Estimated Finished Piece',
-    fabricationNotesTitle: 'Workshop Fabrication Guidelines',
-    fabricationNotes: [
-      '3D Print: 0.12–0.16 mm layer height, 15% gyroid infill, 3 walls, matte PLA for crisp shadow relief.',
-      'CNC Wood: 6 mm flat endmill roughing pass, 1.5–2 mm tapered ball-nose finishing at 8–10% stepover.',
-      'Wood Frame: Mill a 6–8 mm rabbet with +0.5 mm clearance around the insert dimensions for clean fitment.',
-    ],
-    statsTriangles: 'Triangles (STL)',
+    statsTriangles: 'Triangles (preview)',
     statsPrintSize: 'Insert Footprint',
     statsElevation: 'Elevation Range',
     statsCityObjects: 'Buildings / Roads',
@@ -357,8 +426,8 @@ export const translations: Record<Language, Dictionary> = {
         desc: 'Choose a hometown, favorite hike, mountain range, or coastline and personalize the wooden frame plaque.',
       },
       {
-        title: '2. Instant 3D & CAM Prep',
-        desc: 'Geographic elevation and OpenStreetMap vectors become watertight STLs, 16-bit CNC heightmaps, and layered SVGs.',
+        title: '2. Protected Workshop Prep',
+        desc: 'Our private backend prepares high-resolution fabrication files strictly for confirmed orders inside our workshop.',
       },
       {
         title: '3. Precision 3D Print or CNC',
@@ -375,7 +444,6 @@ export const translations: Record<Language, Dictionary> = {
     drawerTotal: 'Total',
     drawerCopyOrder: 'Copy Order Summary',
     drawerCopied: 'Copied! Ready to send',
-    drawerDownloadAllSpec: 'Download Order JSON',
     footerRights: '© 2026 žmi_radionica · All rights reserved',
     footerNote: 'Crafted for 3D printing, CNC carving, and woodworking in Serbia.',
     cityTooLargeHint:
@@ -388,11 +456,11 @@ export const translations: Record<Language, Dictionary> = {
     layerBuildings: '3D Buildings (≤ 4 km)',
     waterCutoutLabel: 'Water Cutout (through-hole for glossy layer)',
     waterCutoutHint:
-      'Cuts rivers and lakes completely through to Z = 0 so you can place a glossy acrylic, foil, or resin layer beneath.',
+      'Cuts rivers and lakes completely through so you can place a glossy acrylic, foil, or resin layer beneath.',
     colorStyleLabel: '3D Preview Coloring',
     colorStyleNatural: 'Natural Colors',
     colorStyleMaterial: 'Single Material',
     naturalColorsToggle: 'Natural Colors',
-    generatingUnified: 'Fetching terrain & OpenStreetMap layers...',
+    generatingUnified: 'Generating terrain & city layers...',
   },
 };

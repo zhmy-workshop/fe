@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Check, Copy, Download, Trash2, X } from 'lucide-react';
+import { Check, Copy, Trash2, X } from 'lucide-react';
 import { Currency, OrderItem } from '../types/map';
 import { Dictionary, formatPrice } from '../i18n/translations';
-import { downloadBlob } from '../engine/stlExporter';
 
 interface OrderDrawerProps {
   open: boolean;
@@ -45,23 +44,6 @@ export function OrderDrawer({
     } catch {
       // Clipboard fallback ignored
     }
-  };
-
-  const handleDownloadJson = () => {
-    const payload = JSON.stringify(
-      {
-        workshop: 'žmi_radionica',
-        exportedAt: new Date().toISOString(),
-        totalRsd,
-        items,
-      },
-      null,
-      2
-    );
-    downloadBlob(
-      new Blob([payload], { type: 'application/json' }),
-      'zmi-radionica-order.json'
-    );
   };
 
   return (
@@ -128,14 +110,6 @@ export function OrderDrawer({
             >
               {copied ? <Check size={16} /> : <Copy size={16} />}
               <span>{copied ? t.drawerCopied : t.drawerCopyOrder}</span>
-            </button>
-            <button
-              type="button"
-              className="btn-secondary full"
-              onClick={handleDownloadJson}
-            >
-              <Download size={16} />
-              <span>{t.drawerDownloadAllSpec}</span>
             </button>
           </div>
         )}

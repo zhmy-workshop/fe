@@ -2,6 +2,15 @@ export type Language = 'sr' | 'en';
 export type Currency = 'RSD' | 'EUR';
 export type MapMode = 'terrain' | 'city';
 export type ColorStyle = 'material' | 'natural';
+export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+}
 
 export interface MapLayers {
   elevation: boolean;
@@ -25,7 +34,7 @@ export interface FrameSize {
   /** Outer wooden frame dimensions in mm */
   outerWidthMm: number;
   outerHeightMm: number;
-  /** Inner 3D map insert dimensions in mm (what gets 3D printed / CNC carved) */
+  /** Inner 3D map insert dimensions in mm (display & frame proportions) */
   innerWidthMm: number;
   innerHeightMm: number;
   /** Frame border width in mm */
@@ -81,10 +90,6 @@ export interface FabricationSettings {
   exaggeration: number;
   /** Smoothing passes for terrain mesh (0-4) */
   smoothing: number;
-  /** Grid resolution along longest side (for terrain STL & heightmap) */
-  resolution: number;
-  /** Number of topographic contour layers for SVG laser/CNC export */
-  contourLayers: number;
   /** Building height scale for city mode */
   buildingScale: number;
   /** Custom plaque title */
@@ -99,75 +104,65 @@ export interface FabricationSettings {
   layers: MapLayers;
   /** Color mode: single filament/wood material vs natural/thematic painted preview */
   colorStyle: ColorStyle;
-  /** When true, cut water areas completely through to Z=0 so a glossy backing layer sits beneath */
+  /** When true, cut water areas through so a glossy backing layer sits beneath */
   waterCutout: boolean;
 }
 
-export interface TerrainGrid {
-  width: number;
-  height: number;
-  /** Row-major elevation values in meters (row 0 = north, row height-1 = south) */
-  elevations: Float32Array;
-  minElevation: number;
-  maxElevation: number;
-  bounds: GeoBounds;
-  source: 'aws-terrarium' | 'procedural-fallback';
+export interface Tier1PreviewLayer {
+  vertexCount: number;
+  positionsBase64: string;
+  colorsBase64?: string;
 }
 
-export interface NormalizedPoint {
-  /** 0..1 west -> east */
-  x: number;
-  /** 0..1 north -> south */
-  y: number;
-}
-
-export interface CityBuilding {
-  id: string;
-  /** Closed polygon ring in normalized [0..1] coords */
-  polygon: NormalizedPoint[];
-  /** Estimated height in meters */
-  heightMeters: number;
-}
-
-export interface CityRoad {
-  id: string;
-  points: NormalizedPoint[];
-  /** Width weight 1..4 */
-  tier: 'motorway' | 'primary' | 'secondary' | 'residential';
-}
-
-export interface CityPolygon {
-  id: string;
-  polygon: NormalizedPoint[];
-  holes?: NormalizedPoint[][];
-}
-
-export interface CityWaterway {
-  id: string;
-  points: NormalizedPoint[];
-  tier: 'river' | 'canal' | 'stream';
-}
-
-export interface CityData {
-  bounds: GeoBounds;
-  buildings: CityBuilding[];
-  roads: CityRoad[];
-  water: CityPolygon[];
-  waterLines?: CityWaterway[];
-  parks: CityPolygon[];
-  source: 'osm-overpass' | 'procedural-fallback';
-}
-
-export interface GeneratedModelStats {
-  triangles: number;
-  widthMm: number;
-  heightMm: number;
-  totalThicknessMm: number;
+export interface Tier1PreviewStats {
+  previewTriangles: number;
+  gridWidth: number;
+  gridHeight: number;
+  sourceLabel: string;
+  buildingCount: number;
+  roadCount: number;
   minElevM?: number;
   maxElevM?: number;
-  buildingCount?: number;
-  roadCount?: number;
-  sourceLabel: string;
+}
+
+export interface Tier1PreviewResponse {
+  tier: 1;
+  openShell: true;
+  unitBounds: {
+    width: number;
+    height: number;
+    maxZ: number;
+  };
+  hasWaterCutout: boolean;
+  waterCutoutCells: number;
+  isFallback: boolean;
+  estimatedPriceRsd: number;
+  stats: Tier1PreviewStats;
+  layers: {
+    base: Tier1PreviewLayer;
+    water: Tier1PreviewLayer;
+    parks: Tier1PreviewLayer;
+    roads: Tier1PreviewLayer;
+    buildings: Tier1PreviewLayer;
+  };
+}
+
+export interface MapPreviewRequest {
+  bounds: GeoBounds;
+  mode: MapMode;
+  frameSizeId: string;
+  woodFinishId: string;
+  reliefMaterialId: string;
+  baseThicknessMm: number;
+  maxReliefHeightMm: number;
+  exaggeration: number;
+  smoothing: number;
+  buildingScale: number;
+  plaqueTitle: string;
+  plaqueSubtitle: string;
+  layers: MapLayers;
+  colorStyle: ColorStyle;
+  waterCutout: boolean;
 }
 
 export interface OrderItem {
