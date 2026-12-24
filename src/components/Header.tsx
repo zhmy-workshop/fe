@@ -1,5 +1,5 @@
-import { ShoppingBag, Layers } from 'lucide-react';
-import { Currency, Language } from '../types/map';
+import { Layers, LogIn, LogOut, ShoppingBag, User } from 'lucide-react';
+import { AuthUser, Currency, Language } from '../types/map';
 import { Dictionary } from '../i18n/translations';
 
 interface HeaderProps {
@@ -7,9 +7,12 @@ interface HeaderProps {
   currency: Currency;
   t: Dictionary;
   orderCount: number;
+  user: AuthUser | null;
   onToggleLang: () => void;
   onToggleCurrency: () => void;
   onOpenDrawer: () => void;
+  onOpenAuth: (mode: 'login' | 'register') => void;
+  onLogout: () => void;
 }
 
 export function Header({
@@ -17,9 +20,12 @@ export function Header({
   currency,
   t,
   orderCount,
+  user,
   onToggleLang,
   onToggleCurrency,
   onOpenDrawer,
+  onOpenAuth,
+  onLogout,
 }: HeaderProps) {
   return (
     <header className="site-header">
@@ -62,6 +68,33 @@ export function Header({
             <span className="sep">/</span>
             <span className={currency === 'EUR' ? 'active' : ''}>EUR</span>
           </button>
+
+          {user ? (
+            <div className="header-user-group">
+              <span className="user-pill" title={user.email}>
+                <User size={14} />
+                <span>{user.name}</span>
+              </span>
+              <button
+                type="button"
+                className="btn-auth-nav"
+                onClick={onLogout}
+                title={t.authSignOut}
+              >
+                <LogOut size={15} />
+                <span className="hide-sm">{t.authSignOut}</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn-auth-nav"
+              onClick={() => onOpenAuth('login')}
+            >
+              <LogIn size={15} />
+              <span>{t.authSignIn}</span>
+            </button>
+          )}
 
           <button
             type="button"

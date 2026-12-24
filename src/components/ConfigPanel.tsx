@@ -41,7 +41,7 @@ export function ConfigPanel({
   onChange,
   onToggleLayer,
 }: ConfigPanelProps) {
-  const [makerOpen, setMakerOpen] = useState(true);
+  const [makerOpen, setMakerOpen] = useState(false);
 
   return (
     <div className="panel-card config-panel">
@@ -229,7 +229,7 @@ export function ConfigPanel({
         </div>
       </div>
 
-      {/* Maker / Workshop Fabrication Sliders */}
+      {/* Optional Relief Parameters (collapsed by default; clamped to backend Zod bounds) */}
       <div className="maker-accordion">
         <button
           type="button"
@@ -252,8 +252,8 @@ export function ConfigPanel({
               </div>
               <input
                 type="range"
-                min={1.5}
-                max={8}
+                min={2}
+                max={10}
                 step={0.5}
                 value={settings.baseThicknessMm}
                 onChange={(e) =>
@@ -270,7 +270,7 @@ export function ConfigPanel({
               <input
                 type="range"
                 min={6}
-                max={32}
+                max={30}
                 step={1}
                 value={settings.maxReliefHeightMm}
                 onChange={(e) =>
@@ -289,7 +289,7 @@ export function ConfigPanel({
                   <input
                     type="range"
                     min={1}
-                    max={4.5}
+                    max={4}
                     step={0.1}
                     value={settings.exaggeration}
                     onChange={(e) =>
@@ -311,40 +311,6 @@ export function ConfigPanel({
                     value={settings.smoothing}
                     onChange={(e) =>
                       onChange({ smoothing: parseInt(e.target.value, 10) })
-                    }
-                  />
-                </div>
-
-                <div className="slider-row">
-                  <div className="slider-head">
-                    <label>{t.meshResolution}</label>
-                    <span>{settings.resolution} px</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={90}
-                    max={220}
-                    step={10}
-                    value={settings.resolution}
-                    onChange={(e) =>
-                      onChange({ resolution: parseInt(e.target.value, 10) })
-                    }
-                  />
-                </div>
-
-                <div className="slider-row">
-                  <div className="slider-head">
-                    <label>{t.contourLayers}</label>
-                    <span>{settings.contourLayers}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={5}
-                    max={20}
-                    step={1}
-                    value={settings.contourLayers}
-                    onChange={(e) =>
-                      onChange({ contourLayers: parseInt(e.target.value, 10) })
                     }
                   />
                 </div>

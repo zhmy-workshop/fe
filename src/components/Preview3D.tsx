@@ -1,16 +1,23 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Box, Eye, Grid3x3, Palette, RotateCcw, AlertTriangle } from 'lucide-react';
+import {
+  AlertTriangle,
+  Box,
+  Eye,
+  Grid3x3,
+  Loader2,
+  Palette,
+  RotateCcw,
+} from 'lucide-react';
 import {
   FabricationSettings,
   FrameSize,
-  GeneratedModelStats,
   ReliefMaterial,
   WoodFinish,
 } from '../types/map';
 import { Dictionary } from '../i18n/translations';
-import { UnifiedBuildResult } from '../engine/meshBuilder';
+import { DecodedPreviewModel } from '../services/previewDecoder';
 
 interface Preview3DProps {
   t: Dictionary;
@@ -18,9 +25,9 @@ interface Preview3DProps {
   wood: WoodFinish;
   material: ReliefMaterial;
   settings: FabricationSettings;
-  unifiedResult: UnifiedBuildResult | null;
-  stats: GeneratedModelStats | null;
-  isFallback: boolean;
+  previewModel: DecodedPreviewModel | null;
+  isLoading: boolean;
+  errorMessage: string | null;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
   onToggleColorStyle: () => void;
@@ -35,7 +42,6 @@ function createWoodTexture(baseHex: string, grainHex: string): THREE.CanvasTextu
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle organic wood grain streaks
     ctx.strokeStyle = grainHex;
     for (let i = 0; i < 42; i++) {
       ctx.globalAlpha = 0.08 + (i % 5) * 0.035;
@@ -70,7 +76,6 @@ function createPlaqueTexture(
     ctx.fillStyle = woodHex;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Determine contrast text color
     const c = new THREE.Color(woodHex);
     const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
     const ink = lum < 0.28 ? '#ede4d5' : '#261a10';
@@ -102,9 +107,9 @@ export function Preview3D({
   wood,
   material,
   settings,
-  unifiedResult,
-  stats,
-  isFallback,
+  previewModel,
+  isLoading,
+  errorMessage,
   onToggleFrame,
   onToggleWireframe,
   onToggleColorStyle,
@@ -115,7 +120,6 @@ export function Preview3D({
   const controlsRef = useRef<OrbitControls | null>(null);
   const modelRootRef = useRef<THREE.Group | null>(null);
 
-  // Initialize Three.js renderer + lighting once
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -147,7 +151,6 @@ export function Preview3D({
     controls.maxDistance = 11;
     controls.maxPolarAngle = Math.PI / 2.02;
 
-    // Warm workshop lighting
     const hemi = new THREE.HemisphereLight('#fffdf8', '#c6b49c', 0.85);
     scene.add(hemi);
 
@@ -169,7 +172,6 @@ export function Preview3D({
     rimLight.position.set(-4.5, 3.2, -3.5);
     scene.add(rimLight);
 
-    // Subtle matte table shadow catcher
     const tablePlane = new THREE.Mesh(
       new THREE.PlaneGeometry(24, 24),
       new THREE.ShadowMaterial({ opacity: 0.14 })
@@ -216,7 +218,6 @@ export function Preview3D({
     };
   }, []);
 
-  // Rebuild 3D meshes + solid wood frame whenever geometry/materials/settings change
   useEffect(() => {
     const root = modelRootRef.current;
     if (!root) return;
@@ -229,17 +230,18 @@ export function Preview3D({
       root.remove(root.children[0]);
     }
 
-    // Scale 100mm -> 1.0 Three.js world unit, rotate Z-up millimeter geometry to Y-up table view
     const SCALE = 0.01;
     const zUpGroup = new THREE.Group();
     zUpGroup.scale.set(SCALE, SCALE, SCALE);
     zUpGroup.rotation.x = -Math.PI / 2;
     root.add(zUpGroup);
 
-    // 1. Add Unified Map Relief (Elevation + Water + Greenery + Roads + 3D Buildings)
-    if (unifiedResult) {
+    const longestMm = Math.max(frame.innerWidthMm, frame.innerHeightMm);
+
+    // 1. Decoded Tier 1 open-shell preview scaled to fit flush inside the solid wood frame
+    if (previewModel) {
       const isNatural = settings.colorStyle === 'natural';
-      const hasVertColors = Boolean(unifiedResult.baseGeometry.getAttribute('color'));
+      const hasVertColors = Boolean(previewModel.baseGeometry.getAttribute('color'));
       const useVertColors = isNatural && hasVertColors;
 
       const baseMat = new THREE.MeshStandardMaterial({
@@ -248,37 +250,45 @@ export function Preview3D({
         roughness: material.roughness,
         metalness: 0.03,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
       });
       const waterMat = new THREE.MeshStandardMaterial({
         color: isNatural ? '#2a7ab8' : material.waterHex,
         roughness: isNatural ? 0.16 : 0.38,
         metalness: isNatural ? 0.15 : 0.08,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
       });
       const parkMat = new THREE.MeshStandardMaterial({
         color: isNatural ? '#5a8f54' : material.parkHex,
         roughness: 0.85,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
       });
       const roadMat = new THREE.MeshStandardMaterial({
         color: isNatural ? '#5e646c' : material.roadHex,
         roughness: 0.74,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
       });
       const bldgMat = new THREE.MeshStandardMaterial({
         color: isNatural ? '#9ea4ac' : material.hex,
         roughness: Math.max(0.45, material.roughness - 0.12),
         metalness: 0.04,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
       });
       disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat);
 
+      const previewGroup = new THREE.Group();
+      previewGroup.scale.set(longestMm, longestMm, longestMm);
+
       const parts: Array<[THREE.BufferGeometry, THREE.Material]> = [
-        [unifiedResult.baseGeometry, baseMat],
-        [unifiedResult.parksGeometry, parkMat],
-        [unifiedResult.waterGeometry, waterMat],
-        [unifiedResult.roadsGeometry, roadMat],
-        [unifiedResult.buildingsGeometry, bldgMat],
+        [previewModel.baseGeometry, baseMat],
+        [previewModel.parksGeometry, parkMat],
+        [previewModel.waterGeometry, waterMat],
+        [previewModel.roadsGeometry, roadMat],
+        [previewModel.buildingsGeometry, bldgMat],
       ];
 
       for (const [geom, mat] of parts) {
@@ -287,11 +297,12 @@ export function Preview3D({
         const m = new THREE.Mesh(geom, mat);
         m.castShadow = true;
         m.receiveShadow = true;
-        zUpGroup.add(m);
+        previewGroup.add(m);
       }
+      zUpGroup.add(previewGroup);
 
-      // Glossy blue backing sheet sitting beneath Z=0 water cutout through-holes
-      if (settings.layers.water && settings.waterCutout) {
+      // Glossy blue backing sheet sitting beneath water cutout through-holes
+      if (previewModel.hasWaterCutout) {
         const glossyGeom = new THREE.PlaneGeometry(
           frame.innerWidthMm - 0.4,
           frame.innerHeightMm - 0.4
@@ -310,7 +321,7 @@ export function Preview3D({
       }
     }
 
-    // 2. Handcrafted Solid Wood Frame around the map insert
+    // 2. Handcrafted Solid Wood Frame around the preview
     if (settings.showFrame) {
       const woodTex = createWoodTexture(wood.hex, wood.grainHex);
       disposableTextures.push(woodTex);
@@ -325,10 +336,12 @@ export function Preview3D({
       const iw = frame.innerWidthMm;
       const ih = frame.innerHeightMm;
       const b = frame.borderMm;
-      const depth = Math.max(frame.depthMm, settings.baseThicknessMm + settings.maxReliefHeightMm + 4);
-      const bottomRailExtra = 18; // Extra lower rail height for engraved plaque
+      const depth = Math.max(
+        frame.depthMm,
+        settings.baseThicknessMm + settings.maxReliefHeightMm + 4
+      );
+      const bottomRailExtra = 18;
 
-      // Backing MDF board under map
       const backingGeom = new THREE.BoxGeometry(
         iw + b * 1.4,
         ih + b * 1.4 + bottomRailExtra,
@@ -340,7 +353,6 @@ export function Preview3D({
       backingMesh.receiveShadow = true;
       zUpGroup.add(backingMesh);
 
-      // Top rail
       const topGeom = new THREE.BoxGeometry(iw + b * 2, b, depth);
       topGeom.translate(0, ih / 2 + b / 2, depth / 2 - 2);
       disposableGeometries.push(topGeom);
@@ -349,7 +361,6 @@ export function Preview3D({
       topMesh.receiveShadow = true;
       zUpGroup.add(topMesh);
 
-      // Bottom rail (wider to hold the engraved plaque nicely)
       const bottomRailH = b + bottomRailExtra;
       const botGeom = new THREE.BoxGeometry(iw + b * 2, bottomRailH, depth);
       botGeom.translate(0, -(ih / 2 + bottomRailH / 2), depth / 2 - 2);
@@ -359,7 +370,6 @@ export function Preview3D({
       botMesh.receiveShadow = true;
       zUpGroup.add(botMesh);
 
-      // Left rail
       const leftGeom = new THREE.BoxGeometry(b, ih, depth);
       leftGeom.translate(-(iw / 2 + b / 2), 0, depth / 2 - 2);
       disposableGeometries.push(leftGeom);
@@ -368,7 +378,6 @@ export function Preview3D({
       leftMesh.receiveShadow = true;
       zUpGroup.add(leftMesh);
 
-      // Right rail
       const rightGeom = new THREE.BoxGeometry(b, ih, depth);
       rightGeom.translate(iw / 2 + b / 2, 0, depth / 2 - 2);
       disposableGeometries.push(rightGeom);
@@ -377,7 +386,6 @@ export function Preview3D({
       rightMesh.receiveShadow = true;
       zUpGroup.add(rightMesh);
 
-      // Engraved Plaque Face on top of bottom wooden rail
       const plaqueTex = createPlaqueTexture(
         settings.plaqueTitle,
         settings.plaqueSubtitle,
@@ -402,7 +410,7 @@ export function Preview3D({
       disposableTextures.forEach((tx) => tx.dispose());
       disposableGeometries.forEach((g) => g.dispose());
     };
-  }, [frame, wood, material, settings, unifiedResult]);
+  }, [frame, wood, material, settings, previewModel]);
 
   const resetCamera = () => {
     const cam = cameraRef.current;
@@ -413,6 +421,8 @@ export function Preview3D({
     ctrl.target.set(0, 0, 0);
     ctrl.update();
   };
+
+  const stats = previewModel?.stats ?? null;
 
   return (
     <div className="panel-card preview-card">
@@ -457,7 +467,14 @@ export function Preview3D({
         </div>
       </div>
 
-      {isFallback && (
+      {errorMessage && (
+        <div className="preview-error-banner">
+          <AlertTriangle size={15} />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {previewModel?.isFallback && (
         <div className="fallback-banner">
           <AlertTriangle size={15} />
           <span>{t.fallbackNotice}</span>
@@ -465,6 +482,18 @@ export function Preview3D({
       )}
 
       <div className="three-viewport" ref={mountRef}>
+        {isLoading && (
+          <div className="viewport-loading-overlay">
+            <Loader2 size={20} className="spin" />
+            <span>{t.previewLoading}</span>
+          </div>
+        )}
+        {!isLoading && !previewModel && (
+          <div className="viewport-empty-overlay">
+            <strong>{t.previewEmptyTitle}</strong>
+            <span>{t.previewEmptyDesc}</span>
+          </div>
+        )}
         <div className="viewport-overlay-bottom">
           <span>{t.previewHint}</span>
           {stats && <span className="source-pill">{stats.sourceLabel}</span>}
@@ -476,12 +505,12 @@ export function Preview3D({
           <div className="stat-box">
             <span className="stat-label">{t.statsPrintSize}</span>
             <strong>
-              {stats.widthMm} × {stats.heightMm} × {stats.totalThicknessMm.toFixed(1)} mm
+              {frame.innerWidthMm} × {frame.innerHeightMm} mm
             </strong>
           </div>
           <div className="stat-box">
             <span className="stat-label">{t.statsTriangles}</span>
-            <strong>{stats.triangles.toLocaleString('en-US')}</strong>
+            <strong>{stats.previewTriangles.toLocaleString('en-US')}</strong>
           </div>
           {stats.minElevM !== undefined && stats.maxElevM !== undefined ? (
             <div className="stat-box">
@@ -494,7 +523,7 @@ export function Preview3D({
             <div className="stat-box">
               <span className="stat-label">{t.statsCityObjects}</span>
               <strong>
-                {stats.buildingCount ?? 0} / {stats.roadCount ?? 0}
+                {stats.buildingCount} / {stats.roadCount}
               </strong>
             </div>
           )}
