@@ -105,6 +105,19 @@ export interface Dictionary {
   footerRights: string;
   footerNote: string;
   cityTooLargeHint: string;
+  layersLabel: string;
+  layerElevation: string;
+  layerWater: string;
+  layerGreenery: string;
+  layerRoads: string;
+  layerBuildings: string;
+  waterCutoutLabel: string;
+  waterCutoutHint: string;
+  colorStyleLabel: string;
+  colorStyleNatural: string;
+  colorStyleMaterial: string;
+  naturalColorsToggle: string;
+  generatingUnified: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -230,6 +243,20 @@ export const translations: Record<Language, Dictionary> = {
     footerNote: 'Napravljeno za 3D štampu, CNC radionicu i ručnu obradu drveta u Srbiji.',
     cityTooLargeHint:
       'Savet: Za gradsku mapu sa zgradama, zumiraj bliže (širina oblasti ispod ~4 km) za najbolje detalje.',
+    layersLabel: 'Slojevi mape (kombinuj reljef + grad)',
+    layerElevation: 'Reljef / Visine',
+    layerWater: 'Voda i reke',
+    layerGreenery: 'Zelenilo',
+    layerRoads: 'Ulice i putevi',
+    layerBuildings: '3D Zgrade (≤ 4 km)',
+    waterCutoutLabel: 'Izrez za vodu (otvor do dna za sjajni sloj)',
+    waterCutoutHint:
+      'Proseca reke i jezera potpuno kroz reljef (Z = 0) kako bi se ispod ubacio sjajni akril, folija ili epoksi sloj.',
+    colorStyleLabel: 'Prikaz boja u 3D pregledu',
+    colorStyleNatural: 'Prirodne boje',
+    colorStyleMaterial: 'Jedan materijal',
+    naturalColorsToggle: 'Prirodne boje',
+    generatingUnified: 'Učitavam reljef i OpenStreetMap slojeve...',
   },
   en: {
     brandTagline: 'Wood · 3D Print · CNC · Serbia',
@@ -353,5 +380,19 @@ export const translations: Record<Language, Dictionary> = {
     footerNote: 'Crafted for 3D printing, CNC carving, and woodworking in Serbia.',
     cityTooLargeHint:
       'Tip: For crisp 3D buildings in City mode, zoom in closer (selection width under ~4 km).',
+    layersLabel: 'Map Layers (combine terrain + city)',
+    layerElevation: 'Elevation Relief',
+    layerWater: 'Water & Rivers',
+    layerGreenery: 'Greenery',
+    layerRoads: 'Roads',
+    layerBuildings: '3D Buildings (≤ 4 km)',
+    waterCutoutLabel: 'Water Cutout (through-hole for glossy layer)',
+    waterCutoutHint:
+      'Cuts rivers and lakes completely through to Z = 0 so you can place a glossy acrylic, foil, or resin layer beneath.',
+    colorStyleLabel: '3D Preview Coloring',
+    colorStyleNatural: 'Natural Colors',
+    colorStyleMaterial: 'Single Material',
+    naturalColorsToggle: 'Natural Colors',
+    generatingUnified: 'Fetching terrain & OpenStreetMap layers...',
   },
 };

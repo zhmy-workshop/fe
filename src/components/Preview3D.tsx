@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Box, Eye, Grid3x3, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Box, Eye, Grid3x3, Palette, RotateCcw, AlertTriangle } from 'lucide-react';
 import {
   FabricationSettings,
   FrameSize,
@@ -10,7 +10,7 @@ import {
   WoodFinish,
 } from '../types/map';
 import { Dictionary } from '../i18n/translations';
-import { CityBuildResult, TerrainBuildResult } from '../engine/meshBuilder';
+import { UnifiedBuildResult } from '../engine/meshBuilder';
 
 interface Preview3DProps {
   t: Dictionary;
@@ -18,12 +18,12 @@ interface Preview3DProps {
   wood: WoodFinish;
   material: ReliefMaterial;
   settings: FabricationSettings;
-  terrainResult: TerrainBuildResult | null;
-  cityResult: CityBuildResult | null;
+  unifiedResult: UnifiedBuildResult | null;
   stats: GeneratedModelStats | null;
   isFallback: boolean;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
+  onToggleColorStyle: () => void;
 }
 
 function createWoodTexture(baseHex: string, grainHex: string): THREE.CanvasTexture {
@@ -102,12 +102,12 @@ export function Preview3D({
   wood,
   material,
   settings,
-  terrainResult,
-  cityResult,
+  unifiedResult,
   stats,
   isFallback,
   onToggleFrame,
   onToggleWireframe,
+  onToggleColorStyle,
 }: Preview3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -236,45 +236,37 @@ export function Preview3D({
     zUpGroup.rotation.x = -Math.PI / 2;
     root.add(zUpGroup);
 
-    // 1. Add Map Relief (Terrain or City)
-    if (settings.mode === 'terrain' && terrainResult) {
-      const reliefMat = new THREE.MeshStandardMaterial({
-        color: material.hex,
-        roughness: material.roughness,
-        metalness: 0.03,
-        wireframe: settings.wireframe,
-      });
-      disposableMaterials.push(reliefMat);
+    // 1. Add Unified Map Relief (Elevation + Water + Greenery + Roads + 3D Buildings)
+    if (unifiedResult) {
+      const isNatural = settings.colorStyle === 'natural';
+      const hasVertColors = Boolean(unifiedResult.baseGeometry.getAttribute('color'));
+      const useVertColors = isNatural && hasVertColors;
 
-      const mesh = new THREE.Mesh(terrainResult.geometry, reliefMat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      zUpGroup.add(mesh);
-    } else if (settings.mode === 'city' && cityResult) {
       const baseMat = new THREE.MeshStandardMaterial({
-        color: material.hex,
+        color: useVertColors ? '#ffffff' : material.hex,
+        vertexColors: useVertColors,
         roughness: material.roughness,
         metalness: 0.03,
         wireframe: settings.wireframe,
       });
       const waterMat = new THREE.MeshStandardMaterial({
-        color: material.waterHex,
-        roughness: 0.38,
-        metalness: 0.08,
+        color: isNatural ? '#2a7ab8' : material.waterHex,
+        roughness: isNatural ? 0.16 : 0.38,
+        metalness: isNatural ? 0.15 : 0.08,
         wireframe: settings.wireframe,
       });
       const parkMat = new THREE.MeshStandardMaterial({
-        color: material.parkHex,
+        color: isNatural ? '#5a8f54' : material.parkHex,
         roughness: 0.85,
         wireframe: settings.wireframe,
       });
       const roadMat = new THREE.MeshStandardMaterial({
-        color: material.roadHex,
-        roughness: 0.72,
+        color: isNatural ? '#5e646c' : material.roadHex,
+        roughness: 0.74,
         wireframe: settings.wireframe,
       });
       const bldgMat = new THREE.MeshStandardMaterial({
-        color: material.hex,
+        color: isNatural ? '#9ea4ac' : material.hex,
         roughness: Math.max(0.45, material.roughness - 0.12),
         metalness: 0.04,
         wireframe: settings.wireframe,
@@ -282,11 +274,11 @@ export function Preview3D({
       disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat);
 
       const parts: Array<[THREE.BufferGeometry, THREE.Material]> = [
-        [cityResult.baseGeometry, baseMat],
-        [cityResult.waterGeometry, waterMat],
-        [cityResult.parksGeometry, parkMat],
-        [cityResult.roadsGeometry, roadMat],
-        [cityResult.buildingsGeometry, bldgMat],
+        [unifiedResult.baseGeometry, baseMat],
+        [unifiedResult.parksGeometry, parkMat],
+        [unifiedResult.waterGeometry, waterMat],
+        [unifiedResult.roadsGeometry, roadMat],
+        [unifiedResult.buildingsGeometry, bldgMat],
       ];
 
       for (const [geom, mat] of parts) {
@@ -296,6 +288,25 @@ export function Preview3D({
         m.castShadow = true;
         m.receiveShadow = true;
         zUpGroup.add(m);
+      }
+
+      // Glossy blue backing sheet sitting beneath Z=0 water cutout through-holes
+      if (settings.layers.water && settings.waterCutout) {
+        const glossyGeom = new THREE.PlaneGeometry(
+          frame.innerWidthMm - 0.4,
+          frame.innerHeightMm - 0.4
+        );
+        glossyGeom.translate(0, 0, 0.08);
+        const glossyMat = new THREE.MeshStandardMaterial({
+          color: '#1767a3',
+          roughness: 0.08,
+          metalness: 0.25,
+        });
+        disposableGeometries.push(glossyGeom);
+        disposableMaterials.push(glossyMat);
+        const glossySheet = new THREE.Mesh(glossyGeom, glossyMat);
+        glossySheet.receiveShadow = true;
+        zUpGroup.add(glossySheet);
       }
     }
 
@@ -391,7 +402,7 @@ export function Preview3D({
       disposableTextures.forEach((tx) => tx.dispose());
       disposableGeometries.forEach((g) => g.dispose());
     };
-  }, [frame, wood, material, settings, terrainResult, cityResult]);
+  }, [frame, wood, material, settings, unifiedResult]);
 
   const resetCamera = () => {
     const cam = cameraRef.current;
@@ -411,6 +422,14 @@ export function Preview3D({
           <span>{t.step2Title}</span>
         </h3>
         <div className="preview-toolbar">
+          <button
+            type="button"
+            className={`tool-chip ${settings.colorStyle === 'natural' ? 'active' : ''}`}
+            onClick={onToggleColorStyle}
+          >
+            <Palette size={14} />
+            <span>{t.naturalColorsToggle}</span>
+          </button>
           <button
             type="button"
             className={`tool-chip ${settings.showFrame ? 'active' : ''}`}

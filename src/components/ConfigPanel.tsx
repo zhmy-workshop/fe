@@ -3,15 +3,19 @@ import {
   Building2,
   ChevronDown,
   ChevronUp,
+  Droplets,
   Mountain,
+  Palette,
+  Route,
   Sliders,
+  Trees,
   Wrench,
 } from 'lucide-react';
 import {
   Currency,
   FabricationSettings,
   Language,
-  MapMode,
+  MapLayers,
 } from '../types/map';
 import { Dictionary, formatPrice } from '../i18n/translations';
 import {
@@ -26,7 +30,7 @@ interface ConfigPanelProps {
   t: Dictionary;
   settings: FabricationSettings;
   onChange: (patch: Partial<FabricationSettings>) => void;
-  onModeChange: (mode: MapMode) => void;
+  onToggleLayer: (key: keyof MapLayers) => void;
 }
 
 export function ConfigPanel({
@@ -35,7 +39,7 @@ export function ConfigPanel({
   t,
   settings,
   onChange,
-  onModeChange,
+  onToggleLayer,
 }: ConfigPanelProps) {
   const [makerOpen, setMakerOpen] = useState(true);
 
@@ -48,31 +52,86 @@ export function ConfigPanel({
         </h3>
       </div>
 
-      {/* Mode Selector: Terrain vs City */}
+      {/* Option A: Unified Map Layers */}
       <div className="field-block">
-        <label className="field-label">{t.modeLabel}</label>
-        <div className="mode-grid">
+        <label className="field-label">{t.layersLabel}</label>
+        <div className="layer-chips">
           <button
             type="button"
-            className={`mode-btn ${settings.mode === 'terrain' ? 'active' : ''}`}
-            onClick={() => onModeChange('terrain')}
+            className={`layer-chip ${settings.layers.elevation ? 'active' : ''}`}
+            onClick={() => onToggleLayer('elevation')}
           >
-            <Mountain size={18} />
-            <div>
-              <strong>{t.modeTerrain}</strong>
-              <span>{t.modeTerrainDesc}</span>
-            </div>
+            <Mountain size={14} />
+            <span>{t.layerElevation}</span>
           </button>
           <button
             type="button"
-            className={`mode-btn ${settings.mode === 'city' ? 'active' : ''}`}
-            onClick={() => onModeChange('city')}
+            className={`layer-chip ${settings.layers.water ? 'active' : ''}`}
+            onClick={() => onToggleLayer('water')}
           >
-            <Building2 size={18} />
-            <div>
-              <strong>{t.modeCity}</strong>
-              <span>{t.modeCityDesc}</span>
-            </div>
+            <Droplets size={14} />
+            <span>{t.layerWater}</span>
+          </button>
+          <button
+            type="button"
+            className={`layer-chip ${settings.layers.greenery ? 'active' : ''}`}
+            onClick={() => onToggleLayer('greenery')}
+          >
+            <Trees size={14} />
+            <span>{t.layerGreenery}</span>
+          </button>
+          <button
+            type="button"
+            className={`layer-chip ${settings.layers.roads ? 'active' : ''}`}
+            onClick={() => onToggleLayer('roads')}
+          >
+            <Route size={14} />
+            <span>{t.layerRoads}</span>
+          </button>
+          <button
+            type="button"
+            className={`layer-chip ${settings.layers.buildings ? 'active' : ''}`}
+            onClick={() => onToggleLayer('buildings')}
+          >
+            <Building2 size={14} />
+            <span>{t.layerBuildings}</span>
+          </button>
+        </div>
+
+        {settings.layers.water && (
+          <div className="cutout-toggle-row">
+            <label className="cutout-toggle-label">
+              <input
+                type="checkbox"
+                checked={settings.waterCutout}
+                onChange={(e) => onChange({ waterCutout: e.target.checked })}
+              />
+              <span>{t.waterCutoutLabel}</span>
+            </label>
+            <p className="cutout-hint">{t.waterCutoutHint}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Preview Coloring Mode (SIG-004) */}
+      <div className="field-block">
+        <label className="field-label">{t.colorStyleLabel}</label>
+        <div className="color-style-row">
+          <button
+            type="button"
+            className={`mode-btn ${settings.colorStyle === 'natural' ? 'active' : ''}`}
+            onClick={() => onChange({ colorStyle: 'natural' })}
+          >
+            <Palette size={16} />
+            <strong>{t.colorStyleNatural}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${settings.colorStyle === 'material' ? 'active' : ''}`}
+            onClick={() => onChange({ colorStyle: 'material' })}
+          >
+            <Sliders size={16} />
+            <strong>{t.colorStyleMaterial}</strong>
           </button>
         </div>
       </div>
@@ -220,7 +279,7 @@ export function ConfigPanel({
               />
             </div>
 
-            {settings.mode === 'terrain' ? (
+            {settings.layers.elevation && (
               <>
                 <div className="slider-row">
                   <div className="slider-head">
@@ -290,7 +349,9 @@ export function ConfigPanel({
                   />
                 </div>
               </>
-            ) : (
+            )}
+
+            {settings.layers.buildings && (
               <div className="slider-row">
                 <div className="slider-head">
                   <label>{t.buildingHeight}</label>

@@ -761,6 +761,79 @@ input {
   color: #fff;
 }
 
+/* Unified Map Layer Chips & Water Cutout Card */
+.layer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.layer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.4rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-tint);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.layer-chip:hover {
+  border-color: var(--pine);
+  color: var(--ink);
+}
+
+.layer-chip.active {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
+}
+
+.cutout-toggle-row {
+  margin-top: 0.65rem;
+  padding: 0.58rem 0.72rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cutout-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cutout-toggle-label input[type='checkbox'] {
+  accent-color: #1767a3;
+  width: 15px;
+  height: 15px;
+}
+
+.cutout-hint {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.color-style-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
 .fallback-banner {
   display: flex;
   align-items: center;

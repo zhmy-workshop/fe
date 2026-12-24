@@ -22,7 +22,29 @@ const GREEN_LANDUSE = new Set([
   'village_green',
   'park',
   'wood',
+  'orchard',
+  'allotments',
+  'vineyard',
 ]);
+
+const GREEN_LEISURE = new Set(['park', 'garden', 'pitch', 'nature_reserve']);
+
+const GREEN_NATURAL = new Set(['wood', 'scrub', 'grassland']);
+
+const MAJOR_HIGHWAYS = new Set(['motorway', 'trunk', 'primary', 'secondary']);
+
+function isGreeneryTag(tags: Record<string, string>): boolean {
+  return (
+    (tags.leisure !== undefined && GREEN_LEISURE.has(tags.leisure)) ||
+    (tags.natural !== undefined && GREEN_NATURAL.has(tags.natural)) ||
+    (tags.landuse !== undefined && GREEN_LANDUSE.has(tags.landuse))
+  );
+}
+
+export interface FeatureFetchOptions {
+  includeBuildings?: boolean;
+  includeMinorRoads?: boolean;
+}
 
 const ROAD_HIGHWAYS = new Set([
   'motorway',
@@ -38,14 +60,106 @@ const ROAD_HIGHWAYS = new Set([
 
 const LINEAR_WATERWAYS = new Set(['river', 'canal', 'stream']);
 
+interface OverpassMember {
+  type: 'way' | 'node' | 'relation';
+  ref: number;
+  role: string;
+  geometry?: Array<{ lat: number; lon: number }>;
+}
+
 interface OverpassElement {
   type: 'way' | 'node' | 'relation';
   id: number;
   lat?: number;
   lon?: number;
   nodes?: number[];
+  members?: OverpassMember[];
   tags?: Record<string, string>;
   geometry?: Array<{ lat: number; lon: number }>;
+}
+
+function isWaterPolygonTag(tags: Record<string, string>): boolean {
+  return (
+    tags.natural === 'water' ||
+    tags.waterway === 'riverbank' ||
+    tags.landuse === 'reservoir' ||
+    tags.landuse === 'basin' ||
+    Boolean(tags.water)
+  );
+}
+
+function pointsNear(a: NormalizedPoint, b: NormalizedPoint, eps = 1e-5): boolean {
+  return Math.abs(a.x - b.x) <= eps && Math.abs(a.y - b.y) <= eps;
+}
+
+function assembleMultipolygonRings(
+  segments: NormalizedPoint[][]
+): NormalizedPoint[][] {
+  const remaining: NormalizedPoint[][] = [];
+  const rawRings: NormalizedPoint[][] = [];
+
+  for (const seg of segments) {
+    if (seg.length < 2) continue;
+    if (seg.length >= 3 && pointsNear(seg[0], seg[seg.length - 1])) {
+      rawRings.push(seg);
+    } else {
+      remaining.push(seg.slice());
+    }
+  }
+
+  while (remaining.length > 0) {
+    const ring = remaining.shift()!;
+    let extended = true;
+    while (extended && !pointsNear(ring[0], ring[ring.length - 1])) {
+      extended = false;
+      const tail = ring[ring.length - 1];
+      const head = ring[0];
+      for (let i = 0; i < remaining.length; i++) {
+        const cand = remaining[i];
+        const cStart = cand[0];
+        const cEnd = cand[cand.length - 1];
+        if (pointsNear(tail, cStart)) {
+          ring.push(...cand.slice(1));
+          remaining.splice(i, 1);
+          extended = true;
+          break;
+        }
+        if (pointsNear(tail, cEnd)) {
+          const rev = cand.slice().reverse();
+          ring.push(...rev.slice(1));
+          remaining.splice(i, 1);
+          extended = true;
+          break;
+        }
+        if (pointsNear(head, cEnd)) {
+          ring.unshift(...cand.slice(0, -1));
+          remaining.splice(i, 1);
+          extended = true;
+          break;
+        }
+        if (pointsNear(head, cStart)) {
+          const rev = cand.slice().reverse();
+          ring.unshift(...rev.slice(0, -1));
+          remaining.splice(i, 1);
+          extended = true;
+          break;
+        }
+      }
+    }
+    if (ring.length >= 3) {
+      rawRings.push(ring);
+    }
+  }
+
+  const clippedRings: NormalizedPoint[][] = [];
+  for (const ring of rawRings) {
+    if (!isInsideOrOverlaps(ring)) continue;
+    const clipped = clipPolygonToUnitSquare(ring);
+    if (clipped.length >= 3) {
+      clippedRings.push(clipped);
+    }
+  }
+  return clippedRings;
 }
 
 function project(
@@ -381,6 +495,8 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
 
   const nodeMap = new Map<number, { lat: number; lon: number }>();
   const wayMap = new Map<number, OverpassElement>();
+  const allWayNodes = new Map<number, number[]>();
+  const waterRelations = new Map<number, OverpassElement>();
 
   const fetchTile = async (tile: GeoBounds): Promise<void> => {
     const bbox = `${tile.west.toFixed(6)},${tile.south.toFixed(6)},${tile.east.toFixed(6)},${tile.north.toFixed(6)}`;
@@ -398,8 +514,16 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
       for (const el of json.elements ?? []) {
         if (el.type === 'node' && el.lat !== undefined && el.lon !== undefined) {
           nodeMap.set(el.id, { lat: el.lat, lon: el.lon });
-        } else if (el.type === 'way' && el.nodes && el.nodes.length >= 2 && el.tags) {
-          wayMap.set(el.id, el);
+        } else if (el.type === 'way' && el.nodes && el.nodes.length >= 2) {
+          allWayNodes.set(el.id, el.nodes);
+          if (el.tags) wayMap.set(el.id, el);
+        } else if (
+          el.type === 'relation' &&
+          el.members &&
+          el.tags &&
+          isWaterPolygonTag(el.tags)
+        ) {
+          waterRelations.set(el.id, el);
         }
       }
     } catch {
@@ -489,11 +613,9 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
           }
         });
       } else if (
-        (tags.leisure === 'park' ||
-          tags.natural === 'wood' ||
-          (tags.landuse && GREEN_LANDUSE.has(tags.landuse))) &&
+        isGreeneryTag(tags) &&
         rawPts.length >= 3 &&
-        parks.length < 300
+        parks.length < 400
       ) {
         const clipped = clipPolygonToUnitSquare(rawPts);
         if (clipped.length >= 3) {
@@ -503,6 +625,37 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
           });
         }
       }
+    }
+
+    // Parse OSM water multipolygon relations (wide rivers like Danube/Sava with island holes)
+    for (const rel of waterRelations.values()) {
+      if (water.length >= 300 || !rel.members) continue;
+      const outerSegs: NormalizedPoint[][] = [];
+      const innerSegs: NormalizedPoint[][] = [];
+      for (const m of rel.members) {
+        if (m.type !== 'way') continue;
+        const nids = allWayNodes.get(m.ref);
+        if (!nids || nids.length < 2) continue;
+        const seg: NormalizedPoint[] = [];
+        for (const nid of nids) {
+          const pt = nodeMap.get(nid);
+          if (pt) seg.push(project(pt.lat, pt.lon, qBounds));
+        }
+        if (seg.length < 2) continue;
+        if (m.role === 'inner') innerSegs.push(seg);
+        else if (m.role === 'outer' || m.role === '') outerSegs.push(seg);
+      }
+      const outerRings = assembleMultipolygonRings(outerSegs);
+      const innerRings = assembleMultipolygonRings(innerSegs);
+      outerRings.forEach((outer, idx) => {
+        if (water.length < 300) {
+          water.push({
+            id: `wr-${rel.id}-${idx}`,
+            polygon: outer,
+            holes: innerRings.length > 0 ? innerRings : undefined,
+          });
+        }
+      });
     }
 
     if (buildings.length > 0 || roads.length > 0) {
@@ -522,24 +675,49 @@ async function fetchFromOsmMapApi(bounds: GeoBounds): Promise<CityData | null> {
   return null;
 }
 
-export async function fetchCityData(bounds: GeoBounds): Promise<CityData> {
-  // Clamp huge bounding boxes around center using a latitude-aware km window (covers <= 4.0 km viewfinders edge-to-edge)
-  const qBounds = clampBoundsToMaxKm(bounds, 4.5);
+export async function fetchMapFeatures(
+  bounds: GeoBounds,
+  options: FeatureFetchOptions = {}
+): Promise<CityData> {
+  const includeBuildings = options.includeBuildings ?? true;
+  const includeMinorRoads = options.includeMinorRoads ?? includeBuildings;
+  const maxSpanKm = includeBuildings ? 4.5 : 25;
+  const qBounds = clampBoundsToMaxKm(bounds, maxSpanKm);
 
   const bbox = `${qBounds.south.toFixed(6)},${qBounds.west.toFixed(6)},${qBounds.north.toFixed(6)},${qBounds.east.toFixed(6)}`;
-  const query = `
+  const highwayRegex = includeMinorRoads
+    ? '^(motorway|trunk|primary|secondary|tertiary|residential|living_street|pedestrian|unclassified)$'
+    : '^(motorway|trunk|primary|secondary)$';
+  const query = includeBuildings
+    ? `
 [out:json][timeout:14];
 (
   way["building"](${bbox});
-  way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|living_street|pedestrian|unclassified)$"](${bbox});
-  way["natural"="water"](${bbox});
-  way["natural"="wood"](${bbox});
+  way["highway"~"${highwayRegex}"](${bbox});
+  way["natural"~"^(water|wood|scrub|grassland)$"](${bbox});
+  relation["natural"="water"](${bbox});
   way["waterway"~"^(river|canal|stream|riverbank)$"](${bbox});
-  way["leisure"="park"](${bbox});
-  way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green|reservoir|basin)$"](${bbox});
+  relation["waterway"="riverbank"](${bbox});
+  way["leisure"~"^(park|garden|pitch|nature_reserve)$"](${bbox});
+  way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green|orchard|allotments|vineyard|reservoir|basin)$"](${bbox});
+);
+out tags geom;
+`
+    : `
+[out:json][timeout:14];
+(
+  way["highway"~"${highwayRegex}"](${bbox});
+  way["natural"~"^(water|wood|scrub|grassland)$"](${bbox});
+  relation["natural"="water"](${bbox});
+  way["waterway"~"^(river|canal|stream|riverbank)$"](${bbox});
+  relation["waterway"="riverbank"](${bbox});
+  way["leisure"~"^(park|nature_reserve)$"](${bbox});
+  way["landuse"~"^(grass|forest|meadow|recreation_ground|orchard|vineyard|reservoir|basin)$"](${bbox});
 );
 out tags geom;
 `;
+
+  const allowedHighways = includeMinorRoads ? ROAD_HIGHWAYS : MAJOR_HIGHWAYS;
 
   for (const endpoint of OVERPASS_ENDPOINTS) {
     const controller = new AbortController();
@@ -568,6 +746,29 @@ out tags geom;
       const parks: CityPolygon[] = [];
 
       for (const el of elements) {
+        if (el.type === 'relation' && el.members && el.tags && isWaterPolygonTag(el.tags)) {
+          if (water.length >= 300) continue;
+          const outerSegs: NormalizedPoint[][] = [];
+          const innerSegs: NormalizedPoint[][] = [];
+          for (const m of el.members) {
+            if (m.type !== 'way' || !m.geometry || m.geometry.length < 2) continue;
+            const seg = m.geometry.map((g) => project(g.lat, g.lon, qBounds));
+            if (m.role === 'inner') innerSegs.push(seg);
+            else if (m.role === 'outer' || m.role === '') outerSegs.push(seg);
+          }
+          const outerRings = assembleMultipolygonRings(outerSegs);
+          const innerRings = assembleMultipolygonRings(innerSegs);
+          outerRings.forEach((outer, idx) => {
+            if (water.length < 300) {
+              water.push({
+                id: `wr-${el.id}-${idx}`,
+                polygon: outer,
+                holes: innerRings.length > 0 ? innerRings : undefined,
+              });
+            }
+          });
+          continue;
+        }
         if (el.type !== 'way' || !el.geometry || el.geometry.length < 2 || !el.tags) {
           continue;
         }
@@ -575,7 +776,12 @@ out tags geom;
         if (!isInsideOrOverlaps(rawPts)) continue;
 
         const tags = el.tags;
-        if (tags.building && rawPts.length >= 3 && buildings.length < 4500) {
+        if (
+          includeBuildings &&
+          tags.building &&
+          rawPts.length >= 3 &&
+          buildings.length < 4500
+        ) {
           const clipped = clipPolygonToUnitSquare(rawPts);
           if (clipped.length >= 3) {
             buildings.push({
@@ -586,7 +792,7 @@ out tags geom;
           }
         } else if (
           tags.highway &&
-          ROAD_HIGHWAYS.has(tags.highway) &&
+          allowedHighways.has(tags.highway) &&
           roads.length < 2200
         ) {
           const segs = clipPolylineToUnitSquare(rawPts);
@@ -632,11 +838,9 @@ out tags geom;
             }
           });
         } else if (
-          (tags.leisure === 'park' ||
-            tags.natural === 'wood' ||
-            (tags.landuse && GREEN_LANDUSE.has(tags.landuse))) &&
+          isGreeneryTag(tags) &&
           rawPts.length >= 3 &&
-          parks.length < 300
+          parks.length < 400
         ) {
           const clipped = clipPolygonToUnitSquare(rawPts);
           if (clipped.length >= 3) {
@@ -648,7 +852,13 @@ out tags geom;
         }
       }
 
-      if (buildings.length > 0 || roads.length > 0) {
+      const hasAny =
+        buildings.length > 0 ||
+        roads.length > 0 ||
+        water.length > 0 ||
+        waterLines.length > 0 ||
+        parks.length > 0;
+      if (hasAny) {
         return {
           bounds: qBounds,
           buildings,
@@ -664,8 +874,27 @@ out tags geom;
     }
   }
 
-  const osmFallback = await fetchFromOsmMapApi(bounds);
-  if (osmFallback) return osmFallback;
+  if (includeBuildings) {
+    const osmFallback = await fetchFromOsmMapApi(bounds);
+    if (osmFallback) return osmFallback;
+    return generateProceduralCity(bounds);
+  }
 
-  return generateProceduralCity(bounds);
+  // Wide regional terrain view: return empty OSM overlay rather than fake demo city blocks
+  return {
+    bounds: qBounds,
+    buildings: [],
+    roads: [],
+    water: [],
+    waterLines: [],
+    parks: [],
+    source: 'osm-overpass',
+  };
+}
+
+export async function fetchCityData(bounds: GeoBounds): Promise<CityData> {
+  return fetchMapFeatures(bounds, {
+    includeBuildings: true,
+    includeMinorRoads: true,
+  });
 }

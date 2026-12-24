@@ -38,6 +38,7 @@ interface MapSelectorProps {
   lang: Language;
   t: Dictionary;
   mode: MapMode;
+  enforceCityLimit: boolean;
   frame: FrameSize;
   isGenerating: boolean;
   onBoundsChange: (bounds: GeoBounds) => void;
@@ -50,6 +51,7 @@ export function MapSelector({
   lang,
   t,
   mode,
+  enforceCityLimit,
   frame,
   isGenerating,
   onBoundsChange,
@@ -60,8 +62,8 @@ export function MapSelector({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
-  const modeRef = useRef<MapMode>(mode);
-  modeRef.current = mode;
+  const enforceLimitRef = useRef<boolean>(enforceCityLimit);
+  enforceLimitRef.current = enforceCityLimit;
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -76,7 +78,7 @@ export function MapSelector({
     const box = frameBoxRef.current;
     if (!map || !box) return;
 
-    if (modeRef.current === 'city') {
+    if (enforceLimitRef.current) {
       const nextMinZoom = computeCityMinZoom(map, box);
       if (map.getMinZoom() !== nextMinZoom) {
         map.setMinZoom(nextMinZoom);
@@ -150,14 +152,14 @@ export function MapSelector({
     };
   }, [computeSelectionBounds]);
 
-  // Recompute selection bounds and enforce city zoom limit whenever mode or frame aspect ratio changes
+  // Recompute selection bounds and enforce city zoom limit whenever enforceCityLimit or frame aspect ratio changes
   useEffect(() => {
     const id = window.setTimeout(() => {
       syncCityZoomLimit(true);
       computeSelectionBounds();
     }, 60);
     return () => window.clearTimeout(id);
-  }, [mode, aspectRatio, syncCityZoomLimit, computeSelectionBounds]);
+  }, [enforceCityLimit, aspectRatio, syncCityZoomLimit, computeSelectionBounds]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,11 +182,12 @@ export function MapSelector({
     const map = mapRef.current;
     if (map) {
       const box = frameBoxRef.current;
-      const targetZoom =
-        mode === 'city'
-          ? box
-            ? Math.max(15, computeCityMinZoom(map, box))
-            : 15
+      const targetZoom = enforceLimitRef.current
+        ? box
+          ? Math.max(15, computeCityMinZoom(map, box))
+          : 15
+        : mode === 'city'
+          ? 14
           : 12;
       map.setView([res.lat, res.lng], targetZoom, {
         animate: true,
@@ -209,7 +212,7 @@ export function MapSelector({
 
   const dims = currentBounds ? computeBoundsDimensionsKm(currentBounds) : null;
   const cityTooWide =
-    mode === 'city' && dims && Math.max(dims.widthKm, dims.heightKm) > 4.2;
+    enforceCityLimit && dims && Math.max(dims.widthKm, dims.heightKm) > 4.2;
 
   // Compute responsive viewfinder dimensions inside map box
   const boxStyle: React.CSSProperties =
@@ -327,9 +330,7 @@ export function MapSelector({
           {isGenerating ? (
             <>
               <Loader2 size={17} className="spin" />
-              <span>
-                {mode === 'terrain' ? t.generatingTerrain : t.generatingCity}
-              </span>
+              <span>{t.generatingUnified}</span>
             </>
           ) : (
             <>
