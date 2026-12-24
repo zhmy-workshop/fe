@@ -265,23 +265,29 @@ function createPolygonPrism(
   widthMm: number,
   heightMm: number,
   zBottom: number,
-  depth: number
+  depth: number,
+  holes?: NormalizedPoint[][]
 ): THREE.BufferGeometry | null {
   if (polygon.length < 3 || depth <= 0.05) return null;
 
-  // Deduplicate adjacent identical vertices
-  const pts: THREE.Vector2[] = [];
-  for (const p of polygon) {
-    const x = (p.x - 0.5) * widthMm;
-    const y = (0.5 - p.y) * heightMm;
-    const prev = pts[pts.length - 1];
-    if (!prev || Math.hypot(prev.x - x, prev.y - y) > 0.15) {
-      pts.push(new THREE.Vector2(x, y));
+  const toCleanVec2 = (ring: NormalizedPoint[]): THREE.Vector2[] => {
+    const out: THREE.Vector2[] = [];
+    for (const p of ring) {
+      const x = (p.x - 0.5) * widthMm;
+      const y = (0.5 - p.y) * heightMm;
+      const prev = out[out.length - 1];
+      if (!prev || Math.hypot(prev.x - x, prev.y - y) > 0.15) {
+        out.push(new THREE.Vector2(x, y));
+      }
     }
-  }
-  if (pts.length >= 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.15) {
-    pts.pop();
-  }
+    if (out.length >= 2 && out[0].distanceTo(out[out.length - 1]) < 0.15) {
+      out.pop();
+    }
+    return out;
+  };
+
+  // Deduplicate adjacent identical vertices
+  const pts = toCleanVec2(polygon);
   if (pts.length < 3) return null;
 
   // Check signed area to reject degenerate slivers
@@ -294,6 +300,14 @@ function createPolygonPrism(
   if (Math.abs(area2) < 0.25) return null;
 
   const shape = new THREE.Shape(pts);
+  if (holes && holes.length > 0) {
+    for (const holeRing of holes) {
+      const holePts = toCleanVec2(holeRing);
+      if (holePts.length >= 3) {
+        shape.holes.push(new THREE.Path(holePts));
+      }
+    }
+  }
   const geom = new THREE.ExtrudeGeometry(shape, {
     depth,
     bevelEnabled: false,
@@ -753,7 +767,10 @@ export function buildUnifiedMapMeshes(
   let waterCutoutCells = 0;
 
   if (settings.layers.water && settings.waterCutout && cityData) {
-    const waterBoxes = cityData.water.map((w) => toPolyBBox(w.polygon));
+    const waterBoxes = cityData.water.map((w) => ({
+      outer: toPolyBBox(w.polygon),
+      holes: (w.holes ?? []).map(toPolyBBox),
+    }));
     const minCell = Math.max(1 / cellCols, 1 / cellRows) * 0.85;
     const lineSegs = (cityData.waterLines ?? []).flatMap((wl) => {
       const r = Math.max(
@@ -797,9 +814,19 @@ export function buildUnifiedMapMeshes(
           const nx = (c + 0.5) / cellCols;
           let hit = false;
           for (let i = 0; i < waterBoxes.length; i++) {
-            if (pointInPolyBBox(nx, ny, waterBoxes[i])) {
-              hit = true;
-              break;
+            const wb = waterBoxes[i];
+            if (pointInPolyBBox(nx, ny, wb.outer)) {
+              let inHole = false;
+              for (let h = 0; h < wb.holes.length; h++) {
+                if (pointInPolyBBox(nx, ny, wb.holes[h])) {
+                  inHole = true;
+                  break;
+                }
+              }
+              if (!inHole) {
+                hit = true;
+                break;
+              }
             }
           }
           if (!hit) {
@@ -1051,7 +1078,8 @@ export function buildUnifiedMapMeshes(
         widthMm,
         heightMm,
         zBottom,
-        Math.max(0.25, topZ - zBottom)
+        Math.max(0.25, topZ - zBottom),
+        w.holes
       );
       if (g) waterParts.push(g);
     }

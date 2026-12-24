@@ -139,6 +139,7 @@ export interface CityRoad {
 export interface CityPolygon {
   id: string;
   polygon: NormalizedPoint[];
+  holes?: NormalizedPoint[][];
 }
 
 export interface CityWaterway {
