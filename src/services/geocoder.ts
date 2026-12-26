@@ -1,51 +1,16 @@
 import { GeoBounds } from '../types/map';
+import { searchPlacesApi, type SearchPlaceDto } from './api';
 
-export interface GeocodeResult {
-  displayName: string;
-  shortName: string;
-  lat: number;
-  lng: number;
-  boundingBox?: [number, number, number, number];
-}
+export type GeocodeResult = SearchPlaceDto;
 
+/**
+ * Proxies place search through `be` (/api/v1/maps/search) for user privacy
+ * and Nominatim rate-limit compliance (SIG-030).
+ */
 export async function searchPlace(query: string): Promise<GeocodeResult[]> {
   const trimmed = query.trim();
-  if (!trimmed) return [];
-
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(trimmed)}`;
-  const res = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`Geocoder error (${res.status})`);
-  }
-
-  const data = (await res.json()) as Array<{
-    display_name: string;
-    lat: string;
-    lon: string;
-    boundingbox?: [string, string, string, string];
-  }>;
-
-  return data.map((item) => {
-    const parts = item.display_name.split(',').map((p) => p.trim());
-    return {
-      displayName: item.display_name,
-      shortName: parts.slice(0, 2).join(', '),
-      lat: parseFloat(item.lat),
-      lng: parseFloat(item.lon),
-      boundingBox: item.boundingbox
-        ? [
-            parseFloat(item.boundingbox[0]),
-            parseFloat(item.boundingbox[1]),
-            parseFloat(item.boundingbox[2]),
-            parseFloat(item.boundingbox[3]),
-          ]
-        : undefined,
-    };
-  });
+  if (trimmed.length < 2) return [];
+  return searchPlacesApi(trimmed);
 }
 
 export function computeBoundsDimensionsKm(bounds: GeoBounds): {

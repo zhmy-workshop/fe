@@ -108,3 +108,27 @@ export async function fetchTier1Preview(
   }
   return (await res.json()) as Tier1PreviewResponse;
 }
+
+export interface SearchPlaceDto {
+  displayName: string;
+  shortName: string;
+  lat: number;
+  lng: number;
+  boundingBox?: [number, number, number, number];
+}
+
+export async function searchPlacesApi(query: string): Promise<SearchPlaceDto[]> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/maps/search?q=${encodeURIComponent(query)}`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    }
+  );
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  const data = (await res.json()) as { results: SearchPlaceDto[] };
+  return data.results ?? [];
+}

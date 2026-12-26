@@ -185,7 +185,8 @@ export default function App() {
           controller.signal
         );
         if (controller.signal.aborted) return;
-        setPreviewModel(decodeTier1Preview(res));
+        const decoded = decodeTier1Preview(res);
+        setPreviewModel(decoded);
       } catch (err) {
         if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.status === 401) {

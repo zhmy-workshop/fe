@@ -119,6 +119,7 @@ export function Preview3D({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const modelRootRef = useRef<THREE.Group | null>(null);
+  const requestRenderRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -189,6 +190,27 @@ export function Preview3D({
     controlsRef.current = controls;
     modelRootRef.current = modelRoot;
 
+    // On-demand rendering (SIG-034): only render on camera change/damping settle, resize, or model updates
+    let rafId = 0;
+    let isDisposed = false;
+    const renderFrame = () => {
+      rafId = 0;
+      if (isDisposed) return;
+      const moved = controls.update();
+      renderer.render(scene, camera);
+      if (moved) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+    const requestRender = () => {
+      if (isDisposed || rafId !== 0) return;
+      rafId = requestAnimationFrame(renderFrame);
+    };
+    requestRenderRef.current = requestRender;
+
+    const handleControlChange = () => requestRender();
+    controls.addEventListener('change', handleControlChange);
+
     const resizeObserver = new ResizeObserver(() => {
       if (!container) return;
       const w = container.clientWidth;
@@ -196,19 +218,18 @@ export function Preview3D({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      requestRender();
     });
     resizeObserver.observe(container);
 
-    let animId = 0;
-    const tick = () => {
-      animId = requestAnimationFrame(tick);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    tick();
+    // Initial frame
+    requestRender();
 
     return () => {
-      cancelAnimationFrame(animId);
+      isDisposed = true;
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+      requestRenderRef.current = () => undefined;
+      controls.removeEventListener('change', handleControlChange);
       resizeObserver.disconnect();
       controls.dispose();
       renderer.dispose();
@@ -405,6 +426,8 @@ export function Preview3D({
       zUpGroup.add(plaqueMesh);
     }
 
+    requestRenderRef.current();
+
     return () => {
       disposableMaterials.forEach((m) => m.dispose());
       disposableTextures.forEach((tx) => tx.dispose());
@@ -420,6 +443,7 @@ export function Preview3D({
     cam.position.set(0, dist * 0.9, dist * 1.05);
     ctrl.target.set(0, 0, 0);
     ctrl.update();
+    requestRenderRef.current();
   };
 
   const stats = previewModel?.stats ?? null;
